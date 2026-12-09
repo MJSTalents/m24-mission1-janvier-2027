@@ -1252,7 +1252,10 @@ async function syncNow(){
   try{
     const st = await rpc("m24_save", {p_id:state.online.id, p_token:state.online.token, p_code:state.online.code, p_name:displayName(), p_sujet:state.sujet, p_data:payload(), p_join:state.online.join||null});
     syncFailed=false; setNet(true); applyRemote(st);
-  }catch(e){ syncFailed=true; setNet(false); }
+  }catch(e){
+    if(RESET_RX.test(e.message||"")){ resetLocal("Votre formateur a réinitialisé la séance : vos réponses ont été effacées. Reconnectez-vous pour repartir de zéro."); return; }
+    syncFailed=true; setNet(false);
+  }
 }
 async function poll(){
   if(!state.online) return;
@@ -1269,7 +1272,18 @@ function applyReveal(id){
   if(gradedItems(a).length){ state.checked[a.id]=true; }
   state.done[a.id]=true;
 }
+function resetLocal(msg){
+  const keep = {prenom:state.prenom, initiale:state.initiale, access:state.access, lastCode:state.lastCode};
+  if(pollTimer) clearInterval(pollTimer);
+  SESS.at = 0; SESS.list = null;
+  state = Object.assign(blank(), keep); save(); render(); window.scrollTo(0,0); toast(msg);
+}
+const RESET_RX = /réinitialis|Séance inconnue/i;
 function applyRemote(st, silent){
+  if(st && state.online && (st.removed===true || st.exists===false)){
+    resetLocal(st.exists===false ? "La séance a été supprimée par votre formateur." : "Votre formateur a réinitialisé la séance : vos réponses ont été effacées. Reconnectez-vous pour repartir de zéro.");
+    return;
+  }
   if(!st) return;
   if(st.exists===false){ if(!applyRemote._closed){ applyRemote._closed=true; toast("La séance a été clôturée par le formateur. Vos réponses restent sur cet appareil."); } return; }
   let changed=false; const opened=[];
@@ -1772,7 +1786,8 @@ function renderT(){
   // Corrigés + purge
   h += `<div class="card no-proj"><div class="kicker">Outils</div>
     <div class="actions" style="margin-top:8px"><button class="ghost small" data-t="key">${T.showKey?"Masquer les corrigés":"Afficher les corrigés des 5 sujets"}</button>
-    <button class="ghost small" data-t="purge">Purger la séance (effacer les réponses)</button>
+    <button class="ghost small" data-t="purge">Effacer toutes les réponses (remise à zéro)</button>
+    <button class="ghost small" data-t="delsession">Supprimer la séance</button>
     <button class="linkbtn" data-t="logout">Changer de séance</button></div>
     ${T.showKey?renderKey():""}</div>`;
   m.innerHTML = h;
@@ -1906,7 +1921,7 @@ document.addEventListener("click", e=>{
   if(d.peek){ T.peek[d.peek]=true; renderT(); return; }
   if(d.grant){ const ids = (d.ids||"").split(",").filter(Boolean); t.disabled = true;
     rpc("m24_grant",{p_code:T.code,p_secret:T.secret,p_ids:ids,p_act:d.grant}).then(()=>{ toast(`« ${act(d.grant).title} » ouverte pour ${ids.length} étudiant(s).`); refresh(); }).catch(err=>{ toast(err.message); t.disabled=false; }); return; }
-  if(d.kick){ if(prompt("Tapez RETIRER pour supprimer ce participant et ses réponses.")==="RETIRER"){ rpc("m24_kick",{p_code:T.code,p_secret:T.secret,p_id:d.kick}).then(()=>refresh()).catch(err=>toast(err.message)); } return; }
+  if(d.kick){ if(confirm("Retirer ce participant et effacer ses réponses ? Il sera déconnecté.")){ rpc("m24_kick",{p_code:T.code,p_secret:T.secret,p_id:d.kick}).then(()=>refresh()).catch(err=>toast(err.message)); } return; }
   if(d.t==="newjoin" || d.t==="setjoin"){
     let val = null;
     if(d.t==="setjoin"){ val = prompt("Nouveau code d'entrée (4 à 12 lettres ou chiffres, sans espace) :", T.join||""); if(val===null) return; val = val.trim().toUpperCase().replace(/\s+/g,""); if(!/^[A-Z0-9]{4,12}$/.test(val)){ toast("Code refusé : 4 à 12 lettres ou chiffres."); return; } }
@@ -1917,9 +1932,16 @@ document.addEventListener("click", e=>{
   if(d.t==="key"){ T.showKey=!T.showKey; renderT(); return; }
   if(d.t==="logout"){ logoutT(); renderT(); return; }
   if(d.t==="purge"){
-    if(prompt(`Toutes les réponses de la séance ${T.code} vont être effacées définitivement. Tapez le code de la séance pour confirmer.`)===T.code){
-      rpc("m24_purge",{p_code:T.code,p_secret:T.secret}).then(r=>{ toast(`${r.deleted} participant(s) effacé(s).`); logoutT(); renderT(); }).catch(err=>toast(err.message));
+    if(confirm(`Effacer définitivement les réponses des ${T.parts.length} participant(s) de la séance ${T.code} ?\n\nLes étudiants connectés sont déconnectés et repartent de zéro. Les étapes sont refermées. La séance et son code d'entrée sont conservés.`)){
+      rpc("m24_purge",{p_code:T.code,p_secret:T.secret}).then(r=>{ toast(`${r.deleted} participant(s) et leurs réponses effacés. La séance repart de zéro.`); refresh(); }).catch(err=>toast(err.message));
     }
+    return;
+  }
+  if(d.t==="delsession"){
+    const v = prompt(`La séance ${T.code} va être supprimée avec toutes ses réponses, et retirée de la liste des étudiants.\nTapez le nom de la séance pour confirmer :`);
+    if(v===null) return;
+    if(v.trim().toUpperCase()!==T.code){ toast("Nom de séance différent : rien n'a été supprimé."); return; }
+    rpc("m24_delete_session",{p_code:T.code,p_secret:T.secret}).then(r=>{ toast(`Séance supprimée (${r.deleted} participant(s)).`); logoutT(); SESS.at=0; renderT(); }).catch(err=>toast(err.message));
     return;
   }
 }, true);
