@@ -397,8 +397,8 @@ function legalLine(){ return `<div class="legalline"><img src="${document.queryS
    voir README). Laissées vides : l'application fonctionne hors ligne,
    avec les codes d'activité.
    ========================================================= */
-const SUPABASE_URL = "";
-const SUPABASE_KEY = "";
+const SUPABASE_URL = "https://aypmpipakzqazqycwapc.supabase.co";
+const SUPABASE_KEY = "sb_publishable_7s0XwbdBFXHu-dTbY6gK6w_daC06Hbg";
 const ONLINE = !!(SUPABASE_URL && SUPABASE_KEY);
 const TEACHER_MODE = new URLSearchParams(location.search).has("formateur");
 async function rpc(fn, args){
