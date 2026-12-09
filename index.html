@@ -498,60 +498,95 @@ const EXTRA = {
   5:{livresK:1, livresLib:"topo-guides et cartes", t1:1720, t0:1590, e1:6100, e0:6000, m0:57000, tmDelta:-0.5}
 };
 VARIANTS.forEach(v=>Object.assign(v, EXTRA[v.n]));
+/* Progression : le sujet 1 est la base ; chaque sujet ajoute des difficultés et exige plus de précision. */
+const LEVEL_NAMES = {1:"Niveau 1 · fondamentaux", 2:"Niveau 2 · approfondi", 3:"Niveau 3 · confirmé", 4:"Niveau 4 · avancé", 5:"Niveau 5 · expert (bac+5)"};
+const SUBJ_LV = {
+  1:{},
+  2:{rabais:240},
+  3:{rabais:180, caution:{lib:"consignes de bouteilles", ttc:360}, pro:{lib:"factures aux restaurateurs (CHR)", ht:4250}},
+  4:{rabais:120, caution:{lib:"cautions pour la location de jeux", ttc:240}, pro:{lib:"factures aux écoles et centres de loisirs", ht:2850},
+     depot:{lib:"jeux d'occasion en dépôt-vente", ttc:1800, taux:0.30}, mkt:{lib:"place de marché en ligne", brut:2400, taux:0.15}, rfa:1200, demarque:1400},
+  5:{rabais:300, caution:{lib:"cautions pour la location de matériel", ttc:480}, pro:{lib:"factures aux clubs et associations", ht:3950},
+     depot:{lib:"matériel d'occasion en dépôt-vente", ttc:3000, taux:0.25}, mkt:{lib:"place de marché en ligne", brut:3600, taux:0.15}, rfa:1800, demarque:2100,
+     fae:{lib:"commande du club alpin livrée le 30/12, facturée le 05/01", ht:3600}, cap:{lib:"électricité de décembre (facture reçue le 12/01)", ht:640},
+     aar:{lib:"avoir à recevoir du fournisseur de tentes (lot défectueux renvoyé le 28/12)", ht:900}, depr:{lib:"collection hiver 2024 invendue", cout:6000, vr:3600},
+     budMag:{tickets:1800, panier:31.5}}
+};
+VARIANTS.forEach(v=>{ v.lv = SUBJ_LV[v.n]||{}; v.level = v.n; });
+const LV_TOL = {1:{e:1,p:0.1,pan:0.05,d:1}, 2:{e:0.5,p:0.05,pan:0.01,d:1}, 3:{e:0.01,p:0.01,pan:0.01,d:2}, 4:{e:0.01,p:0.01,pan:0.01,d:2}, 5:{e:0.005,p:0.005,pan:0.005,d:2}};
+function pctR(x, lvl){ return LV_TOL[lvl].d===2 ? Math.round(x*100)/100 : Math.round(x*10)/10; }
+function sgnPd(n, d){ return (n>0?"+":n<0?"−":"")+Math.abs(n).toLocaleString("fr-FR",{minimumFractionDigits:d,maximumFractionDigits:d}); }
+function fmtd(n, d){ return Number(n).toLocaleString("fr-FR",{minimumFractionDigits:d,maximumFractionDigits:d}); }
 const EVOL_OPTS = ["Plus de clients et un panier moyen plus élevé","Plus de clients mais un panier moyen plus faible","Moins de clients mais un panier moyen plus élevé","Moins de clients et un panier moyen plus faible"];
 const r1 = x => Math.round(x*10)/10;
 const r2 = x => Math.round(x*100)/100;
 
 /* Tous les corrigés sont calculés ici, à partir des données du sujet */
 function compute(v){
-  const c = {};
+  const c = {}, L = v.lv||{}, lvl = v.level||1, T = LV_TOL[lvl];
+  c.lvl = lvl; c.pd = T.d;
   c.s4 = v.s4.reduce((a,b)=>a+b,0);
   c.z = v.weeks.reduce((a,b)=>a+(b===null?c.s4:b),0);
   c.miss = v.cb + v.esp;
-  c.magTTC = c.z + c.miss - v.cc - v.per - v.av;
+  c.rabais = L.rabais||0; c.caution = L.caution?L.caution.ttc:0; c.depotTTC = L.depot?L.depot.ttc:0;
+  c.magTTC = c.z + c.miss - v.cc - v.per - v.av - c.rabais - c.caution - c.depotTTC;
   c.L = 2532*v.livresK; c.livresHT = 2400*v.livresK; c.errDiv = c.livresHT - r2(c.L/1.2);
   c.magHT = r2((c.magTTC - c.L)/1.2 + c.livresHT);
-  c.webTTC = v.web.total - v.web.dup - v.web.jan - v.web.fp;
+  c.webTTC0 = v.web.total - v.web.dup - v.web.jan - v.web.fp;
+  c.mktBrut = L.mkt?L.mkt.brut:0; c.mktNet = L.mkt?r2(L.mkt.brut*(1-L.mkt.taux)):0; c.mktCom = r2(c.mktBrut - c.mktNet); c.mktComHT = r2(c.mktCom/1.2);
+  c.webTTC = c.webTTC0 + c.mktCom;
   c.webHT = r2(c.webTTC/1.2);
-  c.ventes = r2(c.magHT + c.webHT);
+  c.pro = L.pro?L.pro.ht:0; c.fae = L.fae?L.fae.ht:0;
+  c.ventes = r2(c.magHT + c.webHT + c.pro + c.fae);
   c.theoWeb = Math.round(v.web.total/1.2);
   c.theoCA = c.z + c.theoWeb;
-  c.erreur = c.theoCA - c.ventes;
-  c.pv = r2(v.web.fp/1.2);
+  c.erreur = r2(c.theoCA - c.ventes);
+  c.pvPort = r2(v.web.fp/1.2);
+  c.depotCom = L.depot?r2(L.depot.ttc*L.depot.taux/1.2):0;
+  c.pv = r2(c.pvPort + c.depotCom);
   c.caNet = r2(c.ventes + c.pv);
-  c.varStock = v.p7.si - v.p7.sf;
+  c.demarque = L.demarque||0; c.sfPhys = v.p7.sf - c.demarque;
+  c.varStock = v.p7.si - c.sfPhys;
   c.fa = Math.round(v.p7.achats*0.015/10)*10; c.rr = Math.round(v.p7.achats*0.03/10)*10;
-  c.coutAchats = v.p7.achats + c.fa - c.rr;
+  c.rfa = L.rfa||0; c.aar = L.aar?L.aar.ht:0;
+  c.coutAchats = v.p7.achats + c.fa - c.rr - c.rfa - c.aar;
   c.camv = c.coutAchats + c.varStock;
   c.marge = r2(c.ventes - c.camv);
-  c.ext = v.p7.ext.reduce((a,e)=>a+e[1],0);
-  c.re = r2(c.marge + c.pv - c.ext - v.p7.impots - v.p7.perso - v.p7.dot);
-  c.reTheo = r2(c.theoCA - c.camv - c.ext - v.p7.impots - v.p7.perso - v.p7.dot);
+  c.extBase = v.p7.ext.reduce((a,e)=>a+e[1],0); c.cap = L.cap?L.cap.ht:0;
+  c.ext = r2(c.extBase + c.mktComHT + c.cap);
+  c.depr = L.depr?(L.depr.cout - L.depr.vr):0; c.dot = v.p7.dot + c.depr;
+  c.va = r2(c.marge + c.pv - c.ext); c.ebe = r2(c.va - v.p7.impots - v.p7.perso);
+  c.re = r2(c.marge + c.pv - c.ext - v.p7.impots - v.p7.perso - c.dot);
+  c.reTheo = r2(c.theoCA - c.camv - c.ext - v.p7.impots - v.p7.perso - c.dot);
   c.ecN1 = r2(c.ventes - v.n1);
-  c.pN1 = r1(c.ecN1/v.n1*100);
+  c.pN1 = pctR(c.ecN1/v.n1*100, lvl);
   c.ecBud = r2(c.ventes - v.bud);
-  c.pBud = r1(c.ecBud/v.bud*100);
-  c.tm = r1(c.marge/c.ventes*100);
-  c.tmN1 = r1(c.tm + v.tmDelta); c.ptsTm = r1(c.tm - c.tmN1);
+  c.pBud = pctR(c.ecBud/v.bud*100, lvl);
+  c.tm = pctR(c.marge/c.ventes*100, lvl);
+  c.tmN1 = r1(r1(c.marge/c.ventes*100) + v.tmDelta); c.ptsTm = pctR(c.tm - c.tmN1, lvl);
+  c.tauxMarge = r2(c.marge/c.camv*100); c.coef = Math.round(c.ventes/c.camv*1000)/1000;
+  c.cf = r2(c.ext + v.p7.impots + v.p7.perso + c.dot); c.sr = r2(c.cf*c.ventes/c.marge); c.ms = r2(c.ventes - c.sr);
   c.panier1 = r2(c.magHT/v.t1); c.panier0 = r2(v.m0/v.t0);
-  c.tt1 = r1(v.t1/v.e1*100); c.tt0 = r1(v.t0/v.e0*100);
+  c.tt1 = pctR(v.t1/v.e1*100, lvl); c.tt0 = pctR(v.t0/v.e0*100, lvl);
   c.evol = (v.t1>=v.t0 ? 0 : 2) + (c.panier1>=c.panier0 ? 0 : 1);
+  if(L.budMag){ c.budMag = r2(L.budMag.tickets*L.budMag.panier); c.ecVol = r2((v.t1 - L.budMag.tickets)*L.budMag.panier); c.ecPan = r2(c.magHT - L.budMag.panier*v.t1); c.ecMag = r2(c.magHT - c.budMag); }
+  c.remiseHT = r2(v.vente[1]*0.85/1.2);
   c.prime = c.ventes >= v.bud;
   c.theoPN1 = r1((c.theoCA/v.n1-1)*100);
   c.theoPBud = r1((c.theoCA/v.bud-1)*100);
   const t = v.ticket;
   c.tFa = Math.round(t.achats*0.02/100)*100; c.tRr = Math.round(t.achats*0.04/100)*100;
   c.tHT = r2(t.ttc/1.2); c.tCamv = t.achats + c.tFa - c.tRr + t.si - t.sf; c.tMarge = r2(c.tHT - c.tCamv); c.tRe = r2(c.tMarge - t.charges);
-  c.tTm = r1(c.tMarge/c.tHT*100);
+  c.tTm = pctR(c.tMarge/c.tHT*100, lvl); c.tTauxMarge = r2(c.tMarge/c.tCamv*100); c.tCoef = Math.round(c.tHT/c.tCamv*1000)/1000;
   /* Évaluation 1 : contrôle de janvier (chiffres propres à chaque sujet) */
   const r12 = x => Math.round(x/12)*12;
   const J = {};
   J.zJan = r12(c.z*0.62); J.cc2 = r12(v.cc*0.4); J.av2 = r12(v.av*1.5); J.dup2 = r12(c.z*0.035);
   J.magTTC = J.zJan - J.cc2 - J.av2 - J.dup2; J.L = c.L; J.magHT = r2((J.magTTC - J.L)/1.2 + c.livresHT);
-  J.webTTC = r12(c.webTTC*0.7); J.fp2 = r12(v.web.fp*0.6); J.feb2 = r12(v.web.jan*0.8); J.wJan = J.webTTC + J.fp2 + J.feb2; J.webHT = r2(J.webTTC/1.2);
+  J.webTTC = r12(c.webTTC0*0.7); J.fp2 = r12(v.web.fp*0.6); J.feb2 = r12(v.web.jan*0.8); J.wJan = J.webTTC + J.fp2 + J.feb2; J.webHT = r2(J.webTTC/1.2);
   J.ventes = r2(J.magHT + J.webHT);
   J.bud = Math.round(J.ventes*[1.04,0.97,1.06,1.02,0.95][v.n-1]/100)*100;
-  J.pBud = r1((J.ventes-J.bud)/J.bud*100); J.prime = J.ventes >= J.bud;
+  J.pBud = pctR((J.ventes-J.bud)/J.bud*100, c.lvl); J.prime = J.ventes >= J.bud;
   c.J = J;
   return c;
 }
@@ -575,7 +610,7 @@ function buildDossier(v,c){
   const j1 = w.lines - w.janN + 1;
   return `
 <h2>Dossier – ${esc(v.nom)}, décembre 2026</h2>
-<p class="mini">Sujet ${v.n} · ${esc(cap(v.statut))} à ${esc(v.ville)} · ${esc(v.activite)} · ${v.surface} m² + site web avec click &amp; collect. Montants fictifs. TVA à 20 %, sauf les livres à 5,5 %.</p>
+<p class="mini"><b>${LEVEL_NAMES[v.level]}</b> · Sujet ${v.n} · ${esc(cap(v.statut))} à ${esc(v.ville)} · ${esc(v.activite)} · ${v.surface} m² + site web avec click &amp; collect. Montants fictifs. TVA à 20 %, sauf les livres à 5,5 %.</p>
 
 <h3>P1 – Mail de ${esc(v.dir)}, ${esc(v.dirRole)}</h3>
 <div class="mail"><div class="h"><b>De :</b> ${esc(v.dir)} · <b>À :</b> Cellule analyse · <b>Objet :</b> DÉCEMBRE EXCEPTIONNEL ?!</div>
@@ -589,7 +624,7 @@ Bonjour à tous,<br>${esc(v.alt)} m'a transmis le consolidé de décembre : ${eu
 <tr><td>Semaine 4 (21-27/12) : lun 21 = ${fmt(v.s4[0])} · mar 22 = ${fmt(v.s4[1])} · mer 23 = ${fmt(v.s4[2])} · jeu 24 = <i>Z non trouvé</i> · ven 25 = fermé · sam 26 = ${fmt(v.s4[3])} (ouverture 14h, inventaire le matin) · dim 27 = fermé</td><td class="r">${eur(c.s4)}</td></tr>
 <tr><td>Semaine 5 (28-31/12)</td><td class="r">${eur(v.weeks[4])}</td></tr>
 <tr><th>Total des Z</th><th class="r">${eur(c.z)}</th></tr></table>
-<p class="mini">Notes : dont cartes cadeaux vendues ${eur(v.cc)} · dont TPE n°2 (${esc(v.perLib)}) ${eur(v.per)} · avoirs et remboursements émis sur le mois ${eur(v.av)} (colonne séparée, non déduits du total) · dont ${esc(v.livresLib)} (TVA à 5,5 %) ${eur(c.L)}.</p>
+<p class="mini">Notes : dont cartes cadeaux vendues ${eur(v.cc)} · dont TPE n°2 (${esc(v.perLib)}) ${eur(v.per)} · avoirs et remboursements émis sur le mois ${eur(v.av)} (colonne séparée, non déduits du total) · dont ${esc(v.livresLib)} (TVA à 5,5 %) ${eur(c.L)}${c.rabais?` · rabais accordé le 19/12 à un client mécontent (geste commercial) ${eur(c.rabais)}, non déduit`:""}${c.caution?` · dont ${esc(v.lv.caution.lib)} encaissées ${eur(c.caution)} (remboursables, hors TVA)`:""}${c.depotTTC?` · dont ventes de ${esc(v.lv.depot.lib)} ${eur(c.depotTTC)} (le magasin garde une commission de ${Math.round(v.lv.depot.taux*100)} %, le reste est reversé aux déposants)`:""}.</p>
 <h3>P2 bis – Fréquentation du magasin (compteur et caisse)</h3>
 <table><tr><th>Indicateur</th><th class="r">Décembre 2025</th><th class="r">Décembre 2026</th></tr>
 <tr><td>Entrées (compteur de passage)</td><td class="r">${fmt(v.e0)}</td><td class="r">${fmt(v.e1)}</td></tr>
@@ -602,7 +637,7 @@ Bonjour à tous,<br>${esc(v.alt)} m'a transmis le consolidé de décembre : ${eu
 <tr><td>${w.dupLines[1]}</td><td>${w.dupDate}</td><td>${w.dupCmd} (click &amp; collect)</td><td class="r">${eur2(w.dup)}</td></tr>
 <tr><td>${j1}-${w.lines}</td><td>01/01 et 02/01/2027</td><td>${w.janN} commandes</td><td class="r">${eur2(w.jan)}</td></tr>
 <tr><th>Total export</th><th></th><th>${w.lines} lignes</th><th class="r">${eur2(w.total)}</th></tr></table>
-<p class="mini">Note du logiciel : dont frais de port facturés aux clients ${eur2(w.fp)} TTC.</p>
+<p class="mini">Note du logiciel : dont frais de port facturés aux clients ${eur2(w.fp)} TTC.${c.mktBrut?` Dont ventes sur la ${esc(v.lv.mkt.lib)} : ${eur2(c.mktNet)} TTC, montant <b>versé</b> par la plateforme après retenue de sa commission de ${Math.round(v.lv.mkt.taux*100)} %.`:""}</p>
 
 <h3>P4 – Encaissements du jeudi 24/12</h3>
 <table><tr><th>Source</th><th class="r">Montant</th></tr>
@@ -626,7 +661,15 @@ Bonjour à tous,<br>${esc(v.alt)} m'a transmis le consolidé de décembre : ${eu
 <li>Le ${esc(v.perLib)} est une unité suivie à part (budget et prime séparés).</li>
 <li>Frais de port facturés aux clients : production vendue (compte 7085), dans le chiffre d'affaires net mais pas dans les ventes de marchandises.</li>
 <li>Les livres sont soumis à la TVA à 5,5 % : HT = TTC ÷ 1,055. Tout le reste est à 20 %.</li>
-<li>Prime d'objectif d'équipe si les ventes de marchandises HT (magasin + web) ≥ budget du mois.</li>
+<li>Prime d'objectif d'équipe si les ventes de marchandises HT ${c.lvl>=3?"(magasin + web + factures aux professionnels"+(c.fae?" + ventes à rattacher":"")+")":"(magasin + web)"} ≥ budget du mois.</li>
+${c.rabais?`<li>Un rabais accordé à un client après la vente (geste commercial) diminue les ventes du mois.</li>`:""}
+${c.caution?`<li>Les ${esc(v.lv.caution.lib)} sont remboursables : ce ne sont pas des ventes, elles ne supportent pas la TVA.</li>`:""}
+${c.pro?`<li>Les ${esc(v.lv.pro.lib)} sont des ventes de marchandises, émises <b>directement en HT</b> (pièce P8). Elles ne passent pas par la caisse.</li>`:""}
+${c.depotTTC?`<li>Dépôt-vente : le magasin vend pour le compte des déposants. Seule sa <b>commission</b> est du chiffre d'affaires, en prestations de services (compte 706), donc en production vendue. TVA à 20 % sur la commission.</li>`:""}
+${c.mktBrut?`<li>Ventes sur la ${esc(v.lv.mkt.lib)} : la vente se compte pour son <b>montant brut</b> payé par le client ; la commission de la plateforme est une charge externe (TVA à 20 %).</li>`:""}
+${c.rfa?`<li>Les remises de fin d'année accordées par les fournisseurs pour 2026 se rattachent à 2026, même si l'avoir arrive en janvier : on les impute sur les achats de décembre.</li>`:""}
+${c.demarque?`<li>Le stock de fin retenu est celui de l'<b>inventaire physique</b>, pas le stock théorique du logiciel.</li>`:""}
+${c.fae?`<li>Clôture de l'exercice : un produit se rattache à la date de <b>livraison</b>, une charge à la période de <b>consommation</b>, même si la facture est émise ou reçue plus tard. Un stock dont la valeur de réalisation est inférieure à son coût est déprécié (dotation aux dépréciations, en exploitation).</li>`:""}
 </ul>
 
 <h3>P7 – Données comptables de décembre 2026 (HT, cabinet comptable)</h3>
@@ -635,12 +678,23 @@ Bonjour à tous,<br>${esc(v.alt)} m'a transmis le consolidé de décembre : ${eu
 <tr><td>Frais de transport sur achats (frais accessoires)</td><td class="r">${eur(c.fa)}</td></tr>
 <tr><td>Rabais, remises et ristournes obtenus des fournisseurs</td><td class="r">−${eur(c.rr)}</td></tr>
 <tr><td>Stock de marchandises au 30/11</td><td class="r">${eur(p.si)}</td></tr>
-<tr><td>Stock de marchandises au 31/12</td><td class="r">${eur(p.sf)}</td></tr>
+<tr><td>Stock de marchandises au 31/12${c.demarque?" (stock théorique du logiciel)":""}</td><td class="r">${eur(p.sf)}</td></tr>
 ${p.ext.map(e=>`<tr><td>${esc(e[0])}</td><td class="r">${eur(e[1])}</td></tr>`).join("")}
 <tr><td>Impôts et taxes</td><td class="r">${eur(p.impots)}</td></tr>
 <tr><td>Salaires et charges sociales (dont renforts Noël)</td><td class="r">${eur(p.perso)}</td></tr>
 <tr><td>Dotations aux amortissements</td><td class="r">${eur(p.dot)}</td></tr></table>
-<p class="mini">Repères : décembre 2025 = ${eur(v.n1)} de ventes de marchandises HT, taux de marque ${c.tmN1.toLocaleString("fr-FR",{minimumFractionDigits:1})} % ; budget décembre 2026 = ${eur(v.bud)}.</p>`;
+<p class="mini">Repères : décembre 2025 = ${eur(v.n1)} de ventes de marchandises HT, taux de marque ${c.tmN1.toLocaleString("fr-FR",{minimumFractionDigits:1})} % ; budget décembre 2026 = ${eur(v.bud)}.</p>
+${c.lvl>=3?`<h3>P8 – Compléments de clôture (service comptable)</h3>
+<table><tr><th>Élément</th><th class="r">Montant</th></tr>
+<tr><td>${esc(cap(v.lv.pro.lib))} émises en décembre (absentes du consolidé)</td><td class="r">${eur(c.pro)} HT</td></tr>
+${c.rfa?`<tr><td>Avoir de remise de fin d'année 2026 reçu le 08/01/2027 d'un fournisseur</td><td class="r">${eur(c.rfa)} HT</td></tr>`:""}
+${c.demarque?`<tr><td>Inventaire physique du 31/12 : écart avec le stock théorique (démarque inconnue)</td><td class="r">−${eur(c.demarque)} HT</td></tr>`:""}
+${c.fae?`<tr><td>${esc(cap(v.lv.fae.lib))}</td><td class="r">${eur(c.fae)} HT</td></tr>
+<tr><td>${esc(cap(v.lv.cap.lib))}</td><td class="r">${eur(c.cap)} HT</td></tr>
+<tr><td>${esc(cap(v.lv.aar.lib))}</td><td class="r">${eur(c.aar)} HT</td></tr>
+<tr><td>${esc(cap(v.lv.depr.lib))} : coût d'achat en stock / valeur de réalisation estimée</td><td class="r">${eur(v.lv.depr.cout)} / ${eur(v.lv.depr.vr)}</td></tr>`:""}
+</table>
+${c.budMag?`<p class="mini">Budget du magasin pour décembre 2026 : ${fmt(v.lv.budMag.tickets)} tickets × panier moyen de ${eur2(v.lv.budMag.panier)} HT = ${eur(c.budMag)} HT.</p>`:""}`:""}`;
 }
 
 function buildJanvier(v,c){
@@ -662,6 +716,21 @@ const REFLEXES = ["Période","Périmètre","Doublon","Donnée manquante","HT / T
 const EVAL_OPTS = [...REFLEXES, "Pas d'anomalie"];
 const MODE_LABEL = {brief:"Lancement", train:"Entraînement", eval:"Évaluation", apport:"Apport"};
 
+function levelAnomalies(v,c){
+  const L=v.lv||{}, out=[];
+  if(c.rabais) out.push({id:"x20", piece:"P2", txt:`Note : « rabais accordé le 19/12 (geste commercial) ${eur(c.rabais)}, non déduit »`, anomaly:true, reflex:["Nature"], hint:"Un rabais consenti au client après la vente change-t-il le montant de la vente ?", expl:`Un rabais accordé après la vente diminue les ventes du mois. Il faut retirer ${eur(c.rabais)} TTC.`});
+  if(c.caution) out.push({id:"x21", piece:"P2", txt:`Note : « dont ${L.caution.lib} encaissées ${eur(c.caution)} »`, anomaly:true, reflex:["Nature"], hint:"Une somme qui sera rendue au client est-elle une vente ?", expl:`Les ${L.caution.lib} sont remboursables : ce n'est pas une vente, et elles ne supportent pas la TVA. Il faut retirer ${eur(c.caution)} du total TTC avant de calculer le HT.`});
+  if(c.pro) out.push({id:"x22", piece:"P8", txt:`Les ${L.pro.lib} (${eur(c.pro)} HT) ne figurent pas dans le consolidé`, anomaly:true, reflex:["Donnée manquante","Périmètre"], hint:"Le consolidé additionne la caisse et le site web. Toutes les ventes passent-elles par là ?", expl:`Ces factures sont des ventes de marchandises de décembre émises hors caisse : il faut ajouter ${eur(c.pro)} HT, sans les diviser par 1,2.`});
+  if(c.depotTTC) out.push({id:"x23", piece:"P2", txt:`Note : « dont ventes de ${L.depot.lib} ${eur(c.depotTTC)} »`, anomaly:true, reflex:["Nature"], hint:"À qui appartiennent les articles en dépôt-vente ?", expl:`Le magasin vend pour le compte des déposants : seule sa commission de ${Math.round(L.depot.taux*100)} % est du chiffre d'affaires (${eur(c.depotCom)} HT, en production vendue). Il faut retirer ${eur(c.depotTTC)} TTC des ventes de marchandises.`});
+  if(c.mktBrut) out.push({id:"x24", piece:"P3", txt:`Ventes sur la ${L.mkt.lib} reprises pour ${eur2(c.mktNet)} TTC, montant versé après commission`, anomaly:true, reflex:["Nature","Rapprochement"], hint:"Le client a-t-il payé le montant versé par la plateforme, ou plus ?", expl:`La vente se compte pour le montant payé par le client : ${eur2(c.mktNet)} ÷ ${fmt(1-L.mkt.taux)} = ${eur2(c.mktBrut)} TTC. Il faut ajouter la commission (${eur2(c.mktCom)} TTC) aux ventes web et compter ${eur2(c.mktComHT)} HT en charges externes.`});
+  if(c.rfa) out.push({id:"x25", piece:"P8", txt:`Avoir de remise de fin d'année 2026 (${eur(c.rfa)} HT) reçu le 08/01/2027`, anomaly:true, reflex:["Période"], hint:"À quelle année cette remise se rapporte-t-elle ?", expl:`La remise porte sur les achats de 2026 : elle se rattache à 2026 et diminue le coût d'achat de décembre de ${eur(c.rfa)}.`});
+  if(c.demarque) out.push({id:"x26", piece:"P7", txt:`Le stock au 31/12 (${eur(v.p7.sf)}) est le stock théorique du logiciel`, anomaly:true, reflex:["Rapprochement"], hint:"Comparez avec l'inventaire physique (pièce P8).", expl:`Le stock à retenir est celui de l'inventaire physique : ${fmt(v.p7.sf)} − ${fmt(c.demarque)} = ${eur(c.sfPhys)}. La démarque inconnue augmente le coût des marchandises vendues.`});
+  if(c.fae) out.push({id:"x27", piece:"P8", txt:`${cap(L.fae.lib)} : ${eur(c.fae)} HT`, anomaly:true, reflex:["Période","Donnée manquante"], hint:"Qu'est-ce qui fixe la date d'une vente : la livraison ou la facture ?", expl:`La livraison a eu lieu en décembre : c'est une vente de décembre (facture à établir), à ajouter pour ${eur(c.fae)} HT.`});
+  if(c.cap) out.push({id:"x28", piece:"P8", txt:`${cap(L.cap.lib)} : ${eur(c.cap)} HT`, anomaly:true, reflex:["Période"], hint:"Quand l'électricité a-t-elle été consommée ?", expl:`La consommation date de décembre : c'est une charge à payer de décembre, à ajouter aux charges externes (${eur(c.cap)}).`});
+  if(c.aar) out.push({id:"x29", piece:"P8", txt:`${cap(L.aar.lib)} : ${eur(c.aar)} HT`, anomaly:true, reflex:["Période"], hint:"Le retour a eu lieu en décembre : l'avoir concerne quelle période ?", expl:`Le lot a été renvoyé en décembre : l'avoir à recevoir diminue les achats de décembre de ${eur(c.aar)}.`});
+  if(c.depr) out.push({id:"x30", piece:"P8", txt:`${cap(L.depr.lib)} : coût ${eur(L.depr.cout)}, valeur de réalisation ${eur(L.depr.vr)}`, anomaly:true, reflex:["Rapprochement"], hint:"Ce stock vaut-il encore son coût d'achat ?", expl:`La valeur de réalisation est inférieure au coût : on constate une dépréciation de ${eur(c.depr)}, en dotation d'exploitation.`});
+  return out;
+}
 function buildAnomalies(v,c){
   const w=v.web, j1=w.lines-w.janN+1;
   return [
@@ -677,6 +746,7 @@ function buildAnomalies(v,c){
     {id:"x10", piece:"P2", txt:`Semaine 3 : ${eur(v.weeks[2])}, la meilleure semaine du mois`, anomaly:false, hint:"À quelle période de l'année sommes-nous ?", expl:"C'est normal : c'est la dernière semaine complète avant Noël."},
     {id:"x11", piece:"P4", txt:"La remise CB du 24/12 apparaît sur le relevé bancaire du 26/12", anomaly:false, hint:"Quand la banque crédite-t-elle une remise CB ?", expl:"C'est normal : la banque crédite les paiements par carte avec un ou deux jours de décalage. Le montant est bien celui du 24/12."},
     {id:"x13", piece:"P2", txt:`Note : « dont ${v.livresLib} (TVA à 5,5 %) ${eur(c.L)} »`, anomaly:false, hint:"Ces ventes appartiennent-elles bien au magasin et au mois de décembre ? Le piège est ailleurs : dans le calcul.", expl:`Ce n'est pas une anomalie : ce sont bien des ventes du magasin. Mais pour les passer en HT, il faut diviser par 1,055 et non par 1,2.`},
+    ...levelAnomalies(v,c),
     {id:"x12", piece:"P7", txt:"Le stock au 31/12 est plus bas que le stock au 30/11", anomaly:false, hint:"Que se passe-t-il pour le stock quand on vend beaucoup ?", expl:"C'est normal : en décembre, le magasin a vendu plus qu'il n'a acheté, donc le stock baisse."}
   ];
 }
@@ -695,17 +765,28 @@ function buildSort(v){
     {id:"c9", txt:"Ticket avec une remise fidélité de 10 %", bin:0, expl:"C'est une vente de décembre, comptée après déduction de la remise."},
     {id:"c10", txt:"Subvention de la ville pour la vitrine de Noël", bin:1, expl:"C'est une subvention d'exploitation (compte 74) : un produit, mais pas du chiffre d'affaires."},
     {id:"c11", txt:"Même ticket saisi deux fois par erreur en caisse (même client, même article)", bin:2, expl:"Une seule vente a eu lieu : la deuxième saisie est un doublon, à annuler."},
-    {id:"c12", txt:"Commande click & collect retirée et payée au magasin", bin:0, expl:"C'est une vente de décembre, rattachée au canal web."}
+    {id:"c12", txt:"Commande click & collect retirée et payée au magasin", bin:0, expl:"C'est une vente de décembre, rattachée au canal web."},
+    ...(v.level>=2?[{id:"c13", txt:"Rabais de 10 € accordé le 22/12 à un client pour un article rayé vendu le 15/12", bin:3, expl:"Un rabais accordé après la vente se déduit des ventes du mois."}]:[]),
+    ...(v.level>=3?[{id:"c14", txt:`Encaissement de ${v.lv.caution.lib} : 20 €`, bin:2, expl:"Somme remboursable au client : ce n'est pas une vente."},
+                    {id:"c15", txt:`Facture du 18/12 à un client professionnel : 600 € HT`, bin:0, expl:"C'est une vente de marchandises de décembre, déjà en HT."}]:[]),
+    ...(v.level>=4?[{id:"c16", txt:`Vente d'un article en dépôt-vente : 40 € TTC, commission du magasin 30 %`, bin:1, expl:"Seule la commission (12 € TTC, soit 10 € HT) est du chiffre d'affaires, en prestations de services."}]:[]),
+    ...(v.level>=5?[{id:"c17", txt:"Matériel livré le 30/12 à une association, facture émise le 05/01", bin:0, expl:"La livraison date de décembre : vente de décembre (facture à établir)."}]:[])
   ];
 }
 
 function buildActivities(v,c){
-  const p=v.p7, w=v.web, t=v.ticket, first=v.dir.split(" ")[0];
+  const p=v.p7, w=v.web, t=v.ticket, first=v.dir.split(" ")[0], LV=v.lv||{}, lvl=v.level||1, D=c.pd, ARR=(D===2?"0,01":"0,1");
+  const P = x => sgnPd(x, D), F = x => fmtd(x, D);
+  const magTerms = [fmt(c.z), "+ "+fmt(c.miss), "− "+fmt(v.cc), "− "+fmt(v.per), "− "+fmt(v.av)].concat(c.rabais?["− "+fmt(c.rabais)]:[], c.caution?["− "+fmt(c.caution)]:[], c.depotTTC?["− "+fmt(c.depotTTC)]:[]).join(" ");
+  const magHint = "Total des Z + jour manquant − cartes cadeaux − autre unité − avoirs"+(c.rabais?" − rabais":"")+(c.caution?" − "+LV.caution.lib:"")+(c.depotTTC?" − ventes en dépôt-vente":"");
+  const ventesParts = [fmt(c.magHT), fmt(c.webHT)].concat(c.pro?[fmt(c.pro)]:[], c.fae?[fmt(c.fae)]:[]).join(" + ");
+  const ventesLib = "magasin + web"+(c.pro?" + factures aux professionnels":"")+(c.fae?" + vente à rattacher":"");
   const choiceHTML = `<div class="q no-print"><span class="lbl">Votre sujet (le formateur vous indique votre numéro)</span>
-     <div class="choices" id="sujetChoices">${VARIANTS.map(x=>{ const open = sujetOpen(x.n); return `<button class="choice ${state.sujet===x.n?"sel":""} ${open?"":"locknext"}" data-sujet="${x.n}" ${(sujetLocked()&&state.sujet!==x.n)||!open?"disabled":""} ${open?"":'title="Pas encore ouvert par votre formateur"'}>${open?"":LOCK+" "}Sujet ${x.n}</button>`; }).join("")}</div>
+     <div class="choices" id="sujetChoices">${VARIANTS.map(x=>{ const open = sujetOpen(x.n); return `<button class="choice ${state.sujet===x.n?"sel":""} ${open?"":"locknext"}" data-sujet="${x.n}" ${(sujetLocked()&&state.sujet!==x.n)||!open?"disabled":""} ${open?"":'title="Pas encore ouvert par votre formateur"'}>${open?"":LOCK+" "}Sujet ${x.n} · niveau ${x.level}</button>`; }).join("")}</div>
+     ${state.sujet?`<div class="mini"><b>${esc(LEVEL_NAMES[state.sujet])}</b>${state.sujet>1?" : plus de pièges et des réponses plus précises que le sujet précédent.":""}</div>`:""}
      ${VARIANTS.some(x=>!sujetOpen(x.n))?'<div class="mini">Les sujets avec un cadenas seront ouverts par votre formateur.</div>':""}
      <div class="mini">${sujetLocked()?"Sujet verrouillé : vous avez validé une évaluation sur ce sujet, votre note doit correspondre à vos chiffres.":(state.sujet?"Vous pouvez changer de sujet à tout moment avant la première évaluation : les réponses de chaque sujet sont gardées.":"Dans une équipe, chacun prend un numéro différent : même méthode, chiffres différents.")}</div></div>`;
-  return [
+  const ACTS = [
   {
     id:"a1", code:null, mode:"brief", title:"Briefing", when:"13h30 · plénière", needsSujet:false,
     intro: choiceHTML + (state.sujet ? `<p>Il est 13h30, le jeudi 14 janvier. Vous êtes la nouvelle cellule « analyse » de <b>${esc(v.nom)}</b>, ${esc(v.statut)} à ${esc(v.ville)} (${esc(v.activite)}, ${v.surface} m² + site web + click &amp; collect).</p>
@@ -743,15 +824,18 @@ function buildActivities(v,c){
     intro:`<div class="consigne">Après l'apport « Les 7 réflexes du contrôleur ». D'abord la TVA, ensuite les vrais chiffres de décembre. Rappel : <b>HT = TTC ÷ 1,2</b>, et <b>÷ 1,055</b> pour les livres. Arrondissez au centime.</div>`,
     items:[
       {id:"v1", type:"num", label:`Prix affiché : ${v.vente[1]} € TTC (${v.vente[0].replace(/^(un|une) /,"")}). Quel est son prix HT ?`, expected:r2(v.vente[1]/1.2), tol:0.01, unit:"€ HT", hint:`${v.vente[1]} ÷ 1,2`, expl:`${v.vente[1]} ÷ 1,2 = ${eur2(r2(v.vente[1]/1.2))} HT.`},
+      ...(lvl>=2?[{id:"v16", type:"num", label:`Un client achète ${v.vente[0]} à ${v.vente[1]} € TTC avec une remise fidélité de 15 %. Quel est le montant HT de la vente ?`, expected:c.remiseHT, tol:0.01, tolFix:true, unit:"€ HT", hint:"Appliquez la remise sur le TTC, puis passez en HT.", expl:`${v.vente[1]} × 0,85 ÷ 1,2 = ${eur2(c.remiseHT)} HT.`}]:[]),
       {id:"v2", type:"num", label:`Frais de port facturés : ${eur(w.fp)} TTC. Quel est leur montant HT ?`, expected:c.pv, tol:0.01, unit:"€ HT", expl:`${fmt(w.fp)} ÷ 1,2 = ${eur(c.pv)} HT.`},
       {id:"v3", type:"qcm", label:"Pour trouver le HT, retirer 20 % du montant TTC, c'est :", options:["La bonne méthode","Une erreur : le HT obtenu est trop faible","Une erreur : le HT obtenu est trop élevé"], answer:1, expl:"TTC × 0,8 donne moins que TTC ÷ 1,2 : on sous-estime le HT. Il faut diviser par 1,2."},
-      {id:"v4", type:"num", label:"Montant TTC des ventes du magasin, après vos corrections (pièces P2 et P4)", expected:c.magTTC, tol:1, unit:"€ TTC", hint:"Total des Z + jour manquant − cartes cadeaux − autre unité − avoirs", expl:`${fmt(c.z)} + ${fmt(c.miss)} − ${fmt(v.cc)} − ${fmt(v.per)} − ${fmt(v.av)} = ${eur(c.magTTC)} TTC.`},
+      {id:"v4", type:"num", label:"Montant TTC des ventes du magasin, après vos corrections (pièces P2 et P4)", expected:c.magTTC, tol:1, unit:"€ TTC", hint:magHint, expl:`${magTerms} = ${eur(c.magTTC)} TTC.`},
       {id:"v10", type:"num", label:`Montant HT des ventes de ${v.livresLib} (TVA à 5,5 %)`, expected:c.livresHT, tol:1, unit:"€ HT", hint:`${fmt(c.L)} ÷ 1,055`, expl:`${fmt(c.L)} ÷ 1,055 = ${eur(c.livresHT)} HT.`},
       {id:"v5", type:"num", label:"Montant HT des ventes du magasin, après corrections (attention : il y a deux taux de TVA)", expected:c.magHT, tol:1, unit:"€ HT", hint:"(TTC corrigé − livres TTC) ÷ 1,2 + livres HT", expl:`(${fmt(c.magTTC)} − ${fmt(c.L)}) ÷ 1,2 + ${fmt(c.livresHT)} = ${eur(c.magHT)} HT.`},
       {id:"v11", type:"num", label:"Si l'on avait tout divisé par 1,2, de combien les ventes HT du magasin auraient-elles été sous-estimées ?", expected:c.errDiv, tol:1, unit:"€", hint:"Livres HT − livres TTC ÷ 1,2", expl:`${fmt(c.livresHT)} − ${fmt(c.L)} ÷ 1,2 = ${eur(c.errDiv)}. L'écart est petit, mais un chiffre faux reste faux.`},
-      {id:"v6", type:"num", label:"Montant TTC des ventes web, après vos corrections (pièce P3)", expected:c.webTTC, tol:1, unit:"€ TTC", hint:"Total export − doublon − janvier − frais de port", expl:`${fmt(w.total)} − ${fmt(w.dup)} − ${fmt(w.jan)} − ${fmt(w.fp)} = ${eur(c.webTTC)} TTC.`},
+      {id:"v6", type:"num", label:"Montant TTC des ventes web, après vos corrections (pièce P3)", expected:c.webTTC, tol:1, unit:"€ TTC", hint:"Total export − doublon − janvier − frais de port"+(c.mktBrut?" + commission retenue par la plateforme":""), expl:`${fmt(w.total)} − ${fmt(w.dup)} − ${fmt(w.jan)} − ${fmt(w.fp)}${c.mktBrut?" + "+fmt(c.mktCom):""} = ${eur(c.webTTC)} TTC.`},
+      ...(lvl>=4?[{id:"v14", type:"num", label:`Montant brut TTC payé par les clients sur la ${LV.mkt.lib}`, expected:c.mktBrut, tol:1, unit:"€ TTC", hint:`Montant versé ÷ (1 − ${fmt(LV.mkt.taux)})`, expl:`${fmt(c.mktNet)} ÷ ${fmt(1-LV.mkt.taux)} = ${eur(c.mktBrut)} TTC. La commission (${eur(c.mktCom)} TTC) s'ajoute aux ventes web.`},
+                  {id:"v13", type:"num", label:`Commission du magasin sur les ${LV.depot.lib}, en HT`, expected:c.depotCom, tol:1, unit:"€ HT", hint:`Ventes en dépôt-vente × ${Math.round(LV.depot.taux*100)} % ÷ 1,2`, expl:`${fmt(c.depotTTC)} × ${fmt(LV.depot.taux)} ÷ 1,2 = ${eur(c.depotCom)} HT, en production vendue (706).`}]:[]),
       {id:"v7", type:"num", label:"Montant HT des ventes web, après corrections", expected:c.webHT, tol:1, unit:"€ HT", expl:`${fmt(c.webTTC)} ÷ 1,2 = ${eur(c.webHT)} HT.`},
-      {id:"v8", type:"num", label:"Total des ventes de marchandises HT de décembre (magasin + web)", expected:c.ventes, tol:1, unit:"€ HT", expl:`${fmt(c.magHT)} + ${fmt(c.webHT)} = ${eur(c.ventes)} HT, au lieu des ${eur(c.theoCA)} annoncés.`},
+      {id:"v8", type:"num", label:`Total des ventes de marchandises HT de décembre (${ventesLib})`, expected:c.ventes, tol:1, unit:"€ HT", expl:`${ventesParts} = ${eur(c.ventes)} HT, au lieu des ${eur(c.theoCA)} annoncés.`},
       {id:"v9", type:"num", label:`Écart entre le chiffre annoncé par ${v.alt} et le vrai chiffre`, expected:c.erreur, tol:1, unit:"€", hint:"Chiffre annoncé − votre total", expl:`${fmt(c.theoCA)} − ${fmt(c.ventes)} = ${eur(c.erreur)} comptés en trop.`}
     ]
   },
@@ -774,7 +858,7 @@ function buildActivities(v,c){
       {id:"j7", type:"num", label:"Montant HT des ventes du magasin en janvier, après corrections", expected:c.J.magHT, tol:1, unit:"€ HT", expl:`(${fmt(c.J.zJan)} − ${fmt(c.J.cc2)} − ${fmt(c.J.av2)} − ${fmt(c.J.dup2)} − ${fmt(c.J.L)}) ÷ 1,2 + ${fmt(c.J.L)} ÷ 1,055 = ${eur(c.J.magHT)}.`},
       {id:"j8", type:"num", label:"Montant HT des ventes web en janvier, après corrections", expected:c.J.webHT, tol:1, unit:"€ HT", expl:`(${fmt(c.J.wJan)} − ${fmt(c.J.fp2)} − ${fmt(c.J.feb2)}) ÷ 1,2 = ${eur(c.J.webHT)}.`},
       {id:"j9", type:"num", label:"Total des ventes de marchandises HT de janvier (magasin + web)", expected:c.J.ventes, tol:1, unit:"€ HT", expl:`${fmt(c.J.magHT)} + ${fmt(c.J.webHT)} = ${eur(c.J.ventes)}.`},
-      {id:"j10", type:"num", label:"Écart par rapport au budget de janvier, en % (arrondi à 0,1)", expected:c.J.pBud, tol:0.1, unit:"%", expl:`(${fmt(c.J.ventes)} − ${fmt(c.J.bud)}) ÷ ${fmt(c.J.bud)} = ${sgnP(c.J.pBud)} %.`},
+      {id:"j10", type:"num", label:`Écart par rapport au budget de janvier, en % (arrondi à ${ARR})`, expected:c.J.pBud, tol:0.1, unit:"%", expl:`(${fmt(c.J.ventes)} − ${fmt(c.J.bud)}) ÷ ${fmt(c.J.bud)} = ${P(c.J.pBud)} %.`},
       {id:"j11", type:"qcm", label:"La prime d'objectif de janvier est-elle due ?", options:["Oui","Non"], answer:c.J.prime?0:1, expl:c.J.prime?`Oui : ${eur(c.J.ventes)} de ventes, c'est au moins le budget de ${eur(c.J.bud)}.`:`Non : ${eur(c.J.ventes)} de ventes, c'est moins que le budget de ${eur(c.J.bud)}.`}
     ]
   },
@@ -804,34 +888,44 @@ function buildActivities(v,c){
     <tr><td>− Charges externes, impôts, personnel, amortissements</td><td></td></tr>
     <tr><td>= Résultat d'exploitation</td><td></td></tr></table>`,
     items:[
-      {id:"e1", type:"num", label:"Ventes de marchandises (compte 707)", expected:c.ventes, tol:1, unit:"€ HT", expl:`${fmt(c.magHT)} + ${fmt(c.webHT)} = ${eur(c.ventes)}.`},
-      {id:"e2", type:"num", label:"Production vendue : frais de port facturés (compte 7085)", expected:c.pv, tol:1, unit:"€ HT", expl:`${fmt(w.fp)} ÷ 1,2 = ${eur(c.pv)}.`},
+      {id:"e1", type:"num", label:"Ventes de marchandises (compte 707)", expected:c.ventes, tol:1, unit:"€ HT", expl:`${ventesParts} = ${eur(c.ventes)}.`},
+      {id:"e2", type:"num", label:c.depotCom?"Production vendue : frais de port facturés et commissions de dépôt-vente (comptes 7085 et 706)":"Production vendue : frais de port facturés (compte 7085)", expected:c.pv, tol:1, unit:"€ HT", expl:c.depotCom?`${fmt(w.fp)} ÷ 1,2 + ${fmt(c.depotCom)} = ${eur(c.pv)}.`:`${fmt(w.fp)} ÷ 1,2 = ${eur(c.pv)}.`},
       {id:"e3", type:"num", label:"Chiffre d'affaires net", expected:c.caNet, tol:1, unit:"€ HT", expl:`${fmt(c.ventes)} + ${fmt(c.pv)} = ${eur(c.caNet)}.`},
-      {id:"e10", type:"num", label:"Coût d'achat des marchandises achetées (achats + frais de transport sur achats − remises obtenues)", expected:c.coutAchats, tol:1, unit:"€ HT", hint:"Les frais de transport sur achats s'ajoutent, les remises obtenues se retranchent.", expl:`${fmt(p.achats)} + ${fmt(c.fa)} − ${fmt(c.rr)} = ${eur(c.coutAchats)}.`},
-      {id:"e4", type:"num", label:"Variation du stock de marchandises (stock de début − stock de fin)", expected:c.varStock, tol:1, unit:"€", hint:`${fmt(p.si)} − ${fmt(p.sf)}`, expl:`${fmt(p.si)} − ${fmt(p.sf)} = ${eur(c.varStock)}.`},
+      {id:"e10", type:"num", label:`Coût d'achat des marchandises achetées (achats + frais de transport sur achats − remises obtenues${c.rfa?", y compris la remise de fin d'année":""}${c.aar?" − avoir à recevoir":""})`, expected:c.coutAchats, tol:1, unit:"€ HT", hint:"Les frais de transport sur achats s'ajoutent, les remises obtenues se retranchent.", expl:`${fmt(p.achats)} + ${fmt(c.fa)} − ${fmt(c.rr)}${c.rfa?" − "+fmt(c.rfa):""}${c.aar?" − "+fmt(c.aar):""} = ${eur(c.coutAchats)}.`},
+      {id:"e4", type:"num", label:c.demarque?"Variation du stock de marchandises (stock de début − stock de fin d'après l'inventaire physique)":"Variation du stock de marchandises (stock de début − stock de fin)", expected:c.varStock, tol:1, unit:"€", hint:c.demarque?"Le stock de fin est celui de l'inventaire physique (pièce P8).":`${fmt(p.si)} − ${fmt(p.sf)}`, expl:`${fmt(p.si)} − ${fmt(c.sfPhys)} = ${eur(c.varStock)}.`},
       {id:"e5", type:"num", label:"Coût d'achat des marchandises vendues", expected:c.camv, tol:1, unit:"€ HT", hint:"Coût d'achat des marchandises achetées + variation du stock", expl:`${fmt(c.coutAchats)} + ${fmt(c.varStock)} = ${eur(c.camv)}.`},
       {id:"e6", type:"num", label:"Marge commerciale", expected:c.marge, tol:1, unit:"€ HT", expl:`${fmt(c.ventes)} − ${fmt(c.camv)} = ${eur(c.marge)}.`},
-      {id:"e7", type:"num", label:"Autres achats et charges externes (total)", expected:c.ext, tol:1, unit:"€ HT", hint:"Loyer + énergie + publicité + transporteur + commissions + autres", expl:`${p.ext.map(e=>fmt(e[1])).join(" + ")} = ${eur(c.ext)}.`},
-      {id:"e8", type:"num", label:"Résultat d'exploitation", expected:c.re, tol:1, unit:"€ HT", hint:"Marge + production vendue − charges externes − impôts − personnel − amortissements", expl:`${fmt(c.marge)} + ${fmt(c.pv)} − ${fmt(c.ext)} − ${fmt(p.impots)} − ${fmt(p.perso)} − ${fmt(p.dot)} = ${eur(c.re)}.`},
-      {id:"e9", type:"num", label:`Avec le chiffre de ${v.alt} (${eur(c.theoCA)} de ventes, sans production vendue), quel résultat d'exploitation aurait-on annoncé ?`, expected:c.reTheo, tol:1, unit:"€ HT", hint:"Le même escalier, avec le chiffre faux et sans les frais de port", expl:`${fmt(c.theoCA)} − ${fmt(c.camv)} − ${fmt(c.ext)} − ${fmt(p.impots)} − ${fmt(p.perso)} − ${fmt(p.dot)} = ${eur(c.reTheo)}, au lieu de ${eur(c.re)}.`}
+      {id:"e7", type:"num", label:"Autres achats et charges externes (total)", expected:c.ext, tol:1, unit:"€ HT", hint:"Loyer + énergie + publicité + transporteur + commissions + autres"+(c.mktComHT?" + commission de la plateforme":"")+(c.cap?" + charge à payer":""), expl:`${p.ext.map(e=>fmt(e[1])).join(" + ")}${c.mktComHT?" + "+fmt(c.mktComHT)+" (commission de la plateforme)":""}${c.cap?" + "+fmt(c.cap)+" (charge à payer)":""} = ${eur(c.ext)}.`},
+      {id:"e8", type:"num", label:"Résultat d'exploitation", expected:c.re, tol:1, unit:"€ HT", hint:"Marge + production vendue − charges externes − impôts − personnel − dotations", expl:`${fmt(c.marge)} + ${fmt(c.pv)} − ${fmt(c.ext)} − ${fmt(p.impots)} − ${fmt(p.perso)} − ${fmt(c.dot)} = ${eur(c.re)}.`},
+      ...(lvl>=5?[{id:"e11", type:"num", label:"Dotation aux dépréciations du stock", expected:c.depr, tol:1, unit:"€ HT", hint:"Coût en stock − valeur de réalisation", expl:`${fmt(LV.depr.cout)} − ${fmt(LV.depr.vr)} = ${eur(c.depr)}, en plus des ${eur(p.dot)} d'amortissements.`},
+                  {id:"e12", type:"num", label:"Valeur ajoutée (marge commerciale + production vendue − consommations en provenance des tiers)", expected:c.va, tol:1, unit:"€ HT", hint:"Les consommations en provenance des tiers sont ici les charges externes.", expl:`${fmt(c.marge)} + ${fmt(c.pv)} − ${fmt(c.ext)} = ${eur(c.va)}.`},
+                  {id:"e13", type:"num", label:"Excédent brut d'exploitation (EBE)", expected:c.ebe, tol:1, unit:"€ HT", hint:"Valeur ajoutée − impôts et taxes − charges de personnel", expl:`${fmt(c.va)} − ${fmt(p.impots)} − ${fmt(p.perso)} = ${eur(c.ebe)}. Résultat d'exploitation = EBE − dotations = ${fmt(c.ebe)} − ${fmt(c.dot)} = ${eur(c.re)}.`}]:[]),
+      {id:"e9", type:"num", label:`Avec le chiffre de ${v.alt} (${eur(c.theoCA)} de ventes, sans production vendue), quel résultat d'exploitation aurait-on annoncé ?`, expected:c.reTheo, tol:1, unit:"€ HT", hint:"Le même escalier, avec le chiffre faux et sans les frais de port", expl:`${fmt(c.theoCA)} − ${fmt(c.camv)} − ${fmt(c.ext)} − ${fmt(p.impots)} − ${fmt(p.perso)} − ${fmt(c.dot)} = ${eur(c.reTheo)}, au lieu de ${eur(c.re)}.`}
     ]
   },
   {
     id:"a6", code:"CLAIRE17", mode:"train", title:"Réponse à la direction", when:"16h17 · seul, relecture en binôme", needsSujet:true,
-    intro:`<div class="consigne">Comparez décembre 2026 à décembre 2025 (${eur(v.n1)}) et au budget (${eur(v.bud)}), puis rédigez votre réponse à ${esc(first)}. 5 lignes maximum, lisibles sur un téléphone. Arrondissez les pourcentages à 0,1 point.</div>`,
+    intro:`<div class="consigne">Comparez décembre 2026 à décembre 2025 (${eur(v.n1)}) et au budget (${eur(v.bud)}), puis rédigez votre réponse à ${esc(first)}. 5 lignes maximum, lisibles sur un téléphone. Arrondissez les pourcentages à ${ARR} point.${lvl>=3?" Niveau de précision attendu : au centime pour les montants.":""}</div>`,
     items:[
       {id:"r1", type:"num", label:"Écart par rapport à décembre 2025, en euros", expected:c.ecN1, tol:1, unit:"€", hint:"Attention au signe.", expl:`${fmt(c.ventes)} − ${fmt(v.n1)} = ${sgn(c.ecN1)} €.`},
-      {id:"r2", type:"num", label:"Écart par rapport à décembre 2025, en %", expected:c.pN1, tol:0.1, unit:"%", hint:`Écart ÷ ${fmt(v.n1)} × 100`, expl:`${sgn(c.ecN1)} ÷ ${fmt(v.n1)} = ${sgnP(c.pN1)} %.`},
+      {id:"r2", type:"num", label:"Écart par rapport à décembre 2025, en %", expected:c.pN1, tol:0.1, unit:"%", hint:`Écart ÷ ${fmt(v.n1)} × 100`, expl:`${sgn(c.ecN1)} ÷ ${fmt(v.n1)} = ${P(c.pN1)} %.`},
       {id:"r3", type:"num", label:"Écart par rapport au budget, en euros", expected:c.ecBud, tol:1, unit:"€", hint:"Attention au signe.", expl:`${fmt(c.ventes)} − ${fmt(v.bud)} = ${sgn(c.ecBud)} €.`},
-      {id:"r4", type:"num", label:"Écart par rapport au budget, en %", expected:c.pBud, tol:0.1, unit:"%", expl:`${sgn(c.ecBud)} ÷ ${fmt(v.bud)} = ${sgnP(c.pBud)} %.`},
-      {id:"r5", type:"num", label:"Taux de marque (marge commerciale ÷ ventes de marchandises HT)", expected:c.tm, tol:0.1, unit:"%", expl:`${fmt(c.marge)} ÷ ${fmt(c.ventes)} = ${c.tm.toLocaleString("fr-FR",{minimumFractionDigits:1})} %.`},
+      {id:"r4", type:"num", label:"Écart par rapport au budget, en %", expected:c.pBud, tol:0.1, unit:"%", expl:`${sgn(c.ecBud)} ÷ ${fmt(v.bud)} = ${P(c.pBud)} %.`},
+      {id:"r5", type:"num", label:"Taux de marque (marge commerciale ÷ ventes de marchandises HT)", expected:c.tm, tol:0.1, unit:"%", expl:`${fmt(c.marge)} ÷ ${fmt(c.ventes)} = ${F(c.tm)} %.`},
       {id:"r6", type:"qcm", label:"Après correction, la prime d'objectif est-elle due ?", options:["Oui : les ventes corrigées atteignent le budget","Non : les ventes corrigées n'atteignent pas le budget"], answer:c.prime?0:1, expl:c.prime?`Oui : ${eur(c.ventes)} de ventes, c'est au moins le budget de ${eur(v.bud)}. Le chiffre de ${v.alt} était faux, mais la prime reste due : il faut le dire clairement.`:`Non : ${eur(c.ventes)} de ventes, c'est moins que le budget de ${eur(v.bud)}. Il faut prévenir ${first} avant l'annonce de lundi 9h.`},
       {id:"r9", type:"num", label:"Panier moyen du magasin en décembre 2026 (ventes HT du magasin ÷ nombre de tickets)", expected:c.panier1, tol:0.05, unit:"€ HT", hint:"Utilisez vos ventes magasin HT corrigées et la pièce P2 bis.", expl:`${fmt(c.magHT)} ÷ ${fmt(v.t1)} = ${eur2(c.panier1)} (décembre 2025 : ${eur2(c.panier0)}).`},
-      {id:"r10", type:"num", label:"Taux de transformation en décembre 2026 (nombre de tickets ÷ nombre d'entrées × 100)", expected:c.tt1, tol:0.1, unit:"%", expl:`${fmt(v.t1)} ÷ ${fmt(v.e1)} = ${fmt(c.tt1)} % (décembre 2025 : ${fmt(c.tt0)} %).`},
-      {id:"r11", type:"num", label:"Évolution du taux de marque par rapport à décembre 2025, en points", expected:c.ptsTm, tol:0.1, unit:"points", hint:"Taux 2026 − taux 2025 (pièce P7). Des points, pas des %.", expl:`${fmt(c.tm)} − ${fmt(c.tmN1)} = ${sgnP(c.ptsTm)} ${Math.abs(c.ptsTm)<2?"point":"points"}.`},
+      {id:"r10", type:"num", label:"Taux de transformation en décembre 2026 (nombre de tickets ÷ nombre d'entrées × 100)", expected:c.tt1, tol:0.1, unit:"%", expl:`${fmt(v.t1)} ÷ ${fmt(v.e1)} = ${F(c.tt1)} % (décembre 2025 : ${F(c.tt0)} %).`},
+      {id:"r11", type:"num", label:"Évolution du taux de marque par rapport à décembre 2025, en points", expected:c.ptsTm, tol:0.1, unit:"points", hint:"Taux 2026 − taux 2025 (pièce P7). Des points, pas des %.", expl:`${F(c.tm)} − ${fmt(c.tmN1)} = ${P(c.ptsTm)} ${Math.abs(c.ptsTm)<2?"point":"points"}.`},
       {id:"r12", type:"qcm", label:"Au magasin, qu'est-ce qui explique l'évolution des ventes par rapport à décembre 2025 ?", options:EVOL_OPTS, answer:c.evol, expl:`Nombre de tickets : ${fmt(v.t0)} → ${fmt(v.t1)} ; panier moyen : ${eur2(c.panier0)} → ${eur2(c.panier1)}.`},
-      {id:"r7", type:"text", label:`Votre message à ${first} (5 lignes maximum)`, min:120},
-      {id:"r8", type:"check", label:"Relisez votre message. Contient-il :", options:["Le vrai chiffre, en HT","L'écart par rapport au budget et par rapport à décembre 2025","La conséquence sur la prime","Les 2 ou 3 causes principales de l'erreur","Le résultat d'exploitation","Un ton factuel, sans accuser la personne qui a fait l'erreur"]}
+      ...(lvl>=3?[{id:"r14", type:"num", label:"Taux de marge (marge commerciale ÷ coût d'achat des marchandises vendues × 100), arrondi à 0,01", expected:c.tauxMarge, tol:0.01, unit:"%", hint:"Attention : le taux de marge se calcule sur le coût d'achat, pas sur les ventes.", expl:`${fmt(c.marge)} ÷ ${fmt(c.camv)} = ${fmtd(c.tauxMarge,2)} %. À ne pas confondre avec le taux de marque (${F(c.tm)} %).`},
+                  {id:"r15", type:"num", label:"Coefficient multiplicateur moyen (ventes HT ÷ coût d'achat des marchandises vendues), arrondi à 0,001", expected:c.coef, tol:0.001, tolFix:true, unit:"", expl:`${fmt(c.ventes)} ÷ ${fmt(c.camv)} = ${fmtd(c.coef,3)}.`}]:[]),
+      ...(lvl>=4?[{id:"r16", type:"num", label:"Seuil de rentabilité mensuel (charges fixes ÷ taux de marge sur coût variable). Charges fixes = charges externes + impôts + personnel + dotations ; seul coût variable : le coût d'achat des marchandises vendues", expected:c.sr, tol:1, unit:"€ HT", hint:"Taux de marge sur coût variable = marge commerciale ÷ ventes HT", expl:`(${fmt(c.ext)} + ${fmt(p.impots)} + ${fmt(p.perso)} + ${fmt(c.dot)}) × ${fmt(c.ventes)} ÷ ${fmt(c.marge)} = ${eur2(c.sr)}.`},
+                  {id:"r17", type:"num", label:"Marge de sécurité (ventes HT − seuil de rentabilité)", expected:c.ms, tol:1, unit:"€ HT", expl:`${fmt(c.ventes)} − ${fmt(c.sr)} = ${eur2(c.ms)}${c.ms<0?" : le magasin n'atteint pas son seuil de rentabilité ce mois-ci":""}.`}]:[]),
+      ...(lvl>=5?[{id:"r18", type:"num", label:"Écart sur volume du magasin par rapport au budget ((tickets réels − tickets budgétés) × panier budgété)", expected:c.ecVol, tol:1, unit:"€ HT", hint:"Pièce P8 : budget en tickets et en panier moyen.", expl:`(${fmt(v.t1)} − ${fmt(LV.budMag.tickets)}) × ${fmt(LV.budMag.panier)} = ${sgn(c.ecVol)} €.`},
+                  {id:"r19", type:"num", label:"Écart sur panier moyen (prix et mix produits) ((panier réel − panier budgété) × tickets réels)", expected:c.ecPan, tol:1, unit:"€ HT", hint:"Panier réel × tickets réels = ventes HT du magasin.", expl:`${fmt(c.magHT)} − ${fmt(LV.budMag.panier)} × ${fmt(v.t1)} = ${sgn(c.ecPan)} €. Vérification : ${sgn(c.ecVol)} ${c.ecPan<0?"−":"+"} ${fmt(Math.abs(c.ecPan))} = ${sgn(c.ecMag)} € = ventes du magasin − budget du magasin.`},
+                  {id:"r13", type:"text", label:`Votre recommandation argumentée à ${first} : la prime, la fiabilité du reporting et deux actions concrètes, chiffrées`, min:250}]:[]),
+      {id:"r7", type:"text", label:`Votre message à ${first} (${lvl>=5?"8":"5"} lignes maximum)`, min:lvl>=5?200:120},
+      {id:"r8", type:"check", label:"Relisez votre message. Contient-il :", options:["Le vrai chiffre, en HT","L'écart par rapport au budget et par rapport à décembre 2025","La conséquence sur la prime","Les 2 ou 3 causes principales de l'erreur","Le résultat d'exploitation","Un ton factuel, sans accuser la personne qui a fait l'erreur"].concat(lvl>=4?["Le seuil de rentabilité et la marge de sécurité"]:[], lvl>=5?["L'effet volume et l'effet panier","Les écritures de clôture (à rattacher, dépréciation)"]:[])}
     ]
   },
   {
@@ -841,13 +935,21 @@ function buildActivities(v,c){
       {id:"t1", type:"num", label:"Ventes de marchandises HT", expected:c.tHT, tol:1, unit:"€ HT", expl:`${fmt(t.ttc)} ÷ 1,2 = ${eur(c.tHT)}.`},
       {id:"t2", type:"num", label:"Marge commerciale", expected:c.tMarge, tol:1, unit:"€ HT", expl:`${fmt(c.tHT)} − (${fmt(t.achats)} + ${fmt(c.tFa)} − ${fmt(c.tRr)} + ${fmt(t.si)} − ${fmt(t.sf)}) = ${eur(c.tMarge)}.`},
       {id:"t3", type:"num", label:"Résultat d'exploitation", expected:c.tRe, tol:1, unit:"€ HT", expl:`${fmt(c.tMarge)} − ${fmt(t.charges)} = ${eur(c.tRe)}.`},
-      {id:"t7", type:"num", label:"Taux de marque (arrondi à 0,1)", expected:c.tTm, tol:0.1, unit:"%", expl:`${fmt(c.tMarge)} ÷ ${fmt(c.tHT)} = ${c.tTm.toLocaleString("fr-FR",{minimumFractionDigits:1})} %.`},
+      {id:"t7", type:"num", label:`Taux de marque (arrondi à ${ARR})`, expected:c.tTm, tol:0.1, unit:"%", expl:`${fmt(c.tMarge)} ÷ ${fmt(c.tHT)} = ${F(c.tTm)} %.`},
+      ...(lvl>=3?[{id:"t8", type:"num", label:"Taux de marge (arrondi à 0,01)", expected:c.tTauxMarge, tol:0.01, unit:"%", expl:`${fmt(c.tMarge)} ÷ ${fmt(c.tCamv)} = ${fmtd(c.tTauxMarge,2)} %.`}]:[]),
+      ...(lvl>=5?[{id:"t9", type:"num", label:"Coefficient multiplicateur (arrondi à 0,001)", expected:c.tCoef, tol:0.001, tolFix:true, unit:"", expl:`${fmt(c.tHT)} ÷ ${fmt(c.tCamv)} = ${fmtd(c.tCoef,3)}.`}]:[]),
       {id:"t4", type:"text", label:"À partir de maintenant, avant de transmettre un chiffre, je vérifierai :", min:20},
       {id:"t5", type:"level", label:"Grille jury E1 – critère 1 : « exploite les tableaux de bord et indicateurs commerciaux, financiers et extra-financiers, en les identifiant et les interprétant correctement ». Aujourd'hui, je me situe au niveau :", options:["Maîtrise insuffisante","Maîtrise partielle","Maîtrise satisfaisante","Très bonne maîtrise"]},
       {id:"t6", type:"text", label:"Justifiez avec un exemple précis tiré de votre travail d'aujourd'hui :", min:20}
     ]
   }
   ];
+  if(lvl>=2){ const T=LV_TOL[lvl];
+    ACTS.forEach(a=>(a.items||[]).forEach(it=>{ if(it.type!=="num" || it.tolFix) return;
+      if(it.id==="r9") it.tol = Math.min(it.tol, T.pan);
+      else if(/%|points/.test(it.unit||"")) it.tol = Math.min(it.tol, T.p);
+      else if(/€/.test(it.unit||"")) it.tol = Math.min(it.tol, T.e); })); }
+  return ACTS;
 }
 
 /* =========================================================
@@ -1544,7 +1646,7 @@ $("#codeForm").addEventListener("submit", e=>{
   const c = norm($("#codeInput").value);
   if(!c) return;
   if(c===norm(TEACHER_CODE)){ state.current="formateur"; save(); render(); $("#codeInput").value=""; return; }
-  const sj = {"S2-VEZERE":2,"S3-SAINTMARTIAL":3,"S4-GRENIER":4,"S5-ALTITUDE":5}[c];
+  const sj = {S2VEZERE:2,S3SAINTMARTIAL:3,S4GRENIER:4,S5ALTITUDE:5}[c];
   if(sj){ if(state.online){ $("#codeInput").value=""; toast("Les sujets sont ouverts par votre formateur."); return; }
     state.openSujets = Array.from(new Set((state.openSujets||[1]).concat(sj))).sort(); state.current="a1"; save(); render(); $("#codeInput").value=""; toast(`Sujet ${sj} ouvert.`); return; }
   const rv = {CORRIGE1:"e1", CORRIGE2:"a7"}[c];
@@ -1604,6 +1706,14 @@ document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeDrawer(); })
    ========================================================= */
 const GENERIC = {
   b1:"Ce que demande la direction",
+  x20:"Rabais non déduit", x21:"Consignes ou cautions encaissées", x22:"Factures pro absentes", x23:"Ventes en dépôt-vente", x24:"Place de marché nette de commission",
+  x25:"Remise de fin d'année reçue en janvier", x26:"Stock théorique au lieu du physique", x27:"Vente livrée en décembre, facturée en janvier", x28:"Charge à payer (électricité)",
+  x29:"Avoir à recevoir fournisseur", x30:"Stock à déprécier",
+  c13:"Rabais après la vente", c14:"Consigne ou caution encaissée", c15:"Facture à un professionnel", c16:"Vente en dépôt-vente", c17:"Livré en décembre, facturé en janvier",
+  v12:"Factures pro", v13:"Commission de dépôt-vente HT", v14:"Place de marché : montant brut", v16:"Remise de 15 % : montant HT",
+  e11:"Dépréciation du stock", e12:"Valeur ajoutée", e13:"EBE",
+  r13:"Recommandation argumentée", r14:"Taux de marge", r15:"Coefficient multiplicateur", r16:"Seuil de rentabilité", r17:"Marge de sécurité", r18:"Écart sur volume", r19:"Écart sur panier",
+  t8:"Ticket : taux de marge", t9:"Ticket : coefficient",
   x1:"Jour manquant (Z du 24/12)", x2:"Cartes cadeaux vendues", x3:"Ventes de l'autre unité (stand)", x4:"Avoirs non déduits",
   x5:"Commande saisie deux fois", x6:"Commandes de janvier", x7:"Frais de port dans les ventes", x8:"Magasin TTC dans la colonne HT",
   x9:"Piège : samedi 26/12", x10:"Semaine 3, la plus forte", x11:"Remise CB créditée le 26/12", x12:"Stock en baisse",
@@ -1757,7 +1867,7 @@ function renderT(){
   // Pilotage
   const openS = (T.st.sujets||[1]);
   h += `<div class="card no-proj"><div class="kicker">Pilotage</div><h2>Sujets ouverts aux étudiants</h2>
-    <div class="choices">${VARIANTS.map(x=>`<button class="choice ${openS.includes(x.n)?"sel":""}" data-sujetopen="${x.n}" ${x.n===1?"disabled title=\"Le sujet 1 est toujours ouvert\"":""}>${openS.includes(x.n)?"✓":LOCK} Sujet ${x.n} · ${esc(x.nom)}</button>`).join("")}</div>
+    <div class="choices">${VARIANTS.map(x=>`<button class="choice ${openS.includes(x.n)?"sel":""}" data-sujetopen="${x.n}" ${x.n===1?"disabled title=\"Le sujet 1 est toujours ouvert\"":""}>${openS.includes(x.n)?"✓":LOCK} Sujet ${x.n} · ${esc(x.nom)} · niveau ${x.level}</button>`).join("")}</div>
     <p class="mini">Cliquez sur un sujet pour l'ouvrir ou le refermer. Un étudiant qui a déjà commencé un sujet le garde même si vous le refermez.</p></div>`;
   h += `<div class="card no-proj"><div class="kicker">Pilotage</div><h2>Activités</h2>
     ${nextA?`<div class="actions" style="margin:6px 0 18px"><button data-t="next">Ouvrir l'activité suivante : ${esc(nextA.title)}</button></div>`:`<p class="mini">Toutes les activités sont ouvertes.</p>`}
