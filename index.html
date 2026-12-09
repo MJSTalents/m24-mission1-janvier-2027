@@ -289,6 +289,12 @@ body.pinned footer.legal{margin-right:min(42vw,680px)}
   body{background:#fff;font-size:12px}
 }
 
+/* Demandes et avancement */
+.reqcard{border-left:3px solid var(--gold)}
+.reqrow{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--line)}
+.reqrow .actions{margin:0}
+.pbar{width:90px;height:6px;background:var(--line);margin:4px 0}
+.pbar span{display:block;height:100%;background:var(--gold)}
 /* Filigrane et repérage IA */
 #wm{position:fixed;inset:0;pointer-events:none;z-index:60;background-repeat:repeat;opacity:1}
 .aicanary{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;color:transparent}
@@ -673,7 +679,7 @@ function buildActivities(v,c){
   const p=v.p7, w=v.web, t=v.ticket, first=v.dir.split(" ")[0];
   const choiceHTML = `<div class="q no-print"><span class="lbl">Votre sujet (le formateur vous indique votre numéro)</span>
      <div class="choices" id="sujetChoices">${VARIANTS.map(x=>`<button class="choice ${state.sujet===x.n?"sel":""}" data-sujet="${x.n}" ${sujetLocked()&&state.sujet!==x.n?"disabled":""}>Sujet ${x.n}</button>`).join("")}</div>
-     <div class="mini">${sujetLocked()?"Sujet verrouillé : vous avez déjà commencé les exercices.":"Dans une équipe, chacun prend un numéro différent : même méthode, chiffres différents."}</div></div>`;
+     <div class="mini">${sujetLocked()?"Sujet verrouillé : vous avez validé une évaluation sur ce sujet, votre note doit correspondre à vos chiffres.":(state.sujet?"Vous pouvez changer de sujet à tout moment avant la première évaluation : les réponses de chaque sujet sont gardées.":"Dans une équipe, chacun prend un numéro différent : même méthode, chiffres différents.")}</div></div>`;
   return [
   {
     id:"a1", code:null, mode:"brief", title:"Briefing", when:"13h30 · plénière", needsSujet:false,
@@ -824,7 +830,7 @@ function buildActivities(v,c){
    ========================================================= */
 const KEY = "m24-mission1-v4";
 let mem = null;
-function blank(){ return {prenom:"", initiale:"", online:null, offline:false, remoteRevealed:[], evalRevealed:{}, sujet:null, unlocked:["a1"], current:"a1", ans:{}, checked:{}, hints:{}, revealed:{}, attempts:{}, done:{}, integ:{}}; }
+function blank(){ return {prenom:"", initiale:"", online:null, offline:false, remoteRevealed:[], evalRevealed:{}, sujet:null, unlocked:["a1"], current:"a1", ans:{}, checked:{}, hints:{}, revealed:{}, attempts:{}, done:{}, integ:{}, work:{}, req:null}; }
 function load(){
   try{ const s = localStorage.getItem(KEY); if(s) return JSON.parse(s); }catch(e){}
   return mem || null;
@@ -848,7 +854,19 @@ function rebuild(){
 function displayName(){ const p=(state.prenom||"").trim(), i=(state.initiale||"").trim(); return p ? (i ? `${p} ${i.toUpperCase()}.` : p) : ""; }
 function needJoin(){ return ONLINE && !state.online && !state.offline; }
 function makeCtx(n){ const v=VARIANTS.find(x=>x.n===n)||VARIANTS[0]; const c=compute(v); return {V:v, C:c, anom:buildAnomalies(v,c), sort:buildSort(v), acts:buildActivities(v,c)}; }
-function sujetLocked(){ return ["a2","a3","a4","e1","a5","a6","a7"].some(id=>state.checked && state.checked[id]); }
+function sujetLocked(){ return ["e1","a7"].some(id=>state.checked && state.checked[id]); }
+const WORK_KEYS = ["ans","checked","done","hints","revealed","attempts","integ"];
+function hasWork(){ return Object.keys(state.ans||{}).some(k=>k!=="b1") || Object.keys(state.checked||{}).length>0; }
+function switchSujet(n){
+  state.work = state.work || {};
+  if(state.sujet){ const w = {}; WORK_KEYS.forEach(k=>w[k]=state[k]||{}); state.work[state.sujet] = w; }
+  const w = state.work[n];
+  WORK_KEYS.forEach(k=>{ state[k] = w && w[k] ? w[k] : {}; });
+  if(!w && state.work[state.sujet] && state.work[state.sujet].ans && state.work[state.sujet].ans.b1!==undefined) state.ans.b1 = state.work[state.sujet].ans.b1;
+  if(!w && state.work[state.sujet] && state.work[state.sujet].done && state.work[state.sujet].done.a1) state.done.a1 = true;
+  state.sujet = n; rebuild();
+  (state.remoteRevealed||[]).forEach(id=>{ const a=act(id); if(a && a.mode!=="eval") applyReveal(id); });
+}
 
 /* =========================================================
    Utilitaires
@@ -1016,11 +1034,18 @@ function renderMain(){
   const nextLocked = ACTIVITIES[idx+1] && !state.unlocked.includes(ACTIVITIES[idx+1].id);
   h += `<div class="stepnav no-print">
     <div>${prev?`<button class="ghost small" data-go="${prev.id}">← ${esc(prev.title)}</button>`:""}</div>
-    <div>${next?`<button class="small" data-go="${next.id}">${esc(next.title)} →</button>`:(nextLocked?`<span class="mini">L'étape suivante sera ouverte par votre formateur.</span>`:"")}</div>
+    <div>${next?`<button class="small" data-go="${next.id}">${esc(next.title)} →</button>`:(nextLocked?nextRequestHTML(ACTIVITIES[idx+1]):"")}</div>
   </div>`;
   h += legalLine();
   h += `</div>`;
   m.innerHTML = h;
+}
+function nextRequestHTML(na){
+  if(state.online){
+    if(state.req && state.req.act===na.id) return `<span class="mini">✓ Demande envoyée pour « ${esc(na.title)} ». Votre formateur va l'ouvrir.</span>`;
+    return `<button class="small" data-req="${na.id}">Demander l'ouverture de la suite →</button>`;
+  }
+  return `<span class="mini">Étape suivante : demandez le code à votre formateur et saisissez-le en haut de l'écran.</span>`;
 }
 function renderAccess(){
   return `<div class="card"><div class="kicker">Accès à l'exercice</div><h2>Code d'accès</h2>
@@ -1177,7 +1202,7 @@ const NET = {ok:true};
 let syncTimer=null, pollTimer=null, syncFailed=false;
 function payload(){
   const scores = {}; (ACTIVITIES||[]).forEach(a=>{ scores[a.id]=activityScore(a); });
-  return {ans:state.ans, checked:state.checked, done:state.done, revealed:state.revealed, hints:state.hints, scores, total:totalScore(), current:state.current, integ:state.integ||{}};
+  return {ans:state.ans, checked:state.checked, done:state.done, revealed:state.revealed, hints:state.hints, scores, total:totalScore(), current:state.current, integ:state.integ||{}, req:state.req||null};
 }
 function scheduleSync(){ if(!state.online || TEACHER_MODE) return; clearTimeout(syncTimer); syncTimer=setTimeout(syncNow, 1200); }
 async function syncNow(){
@@ -1206,7 +1231,8 @@ function applyRemote(st, silent){
   if(!st) return;
   if(st.exists===false){ if(!applyRemote._closed){ applyRemote._closed=true; toast("La séance a été clôturée par le formateur. Vos réponses restent sur cet appareil."); } return; }
   let changed=false; const opened=[];
-  (st.unlocked||[]).forEach(id=>{ if(!state.unlocked.includes(id)){ state.unlocked.push(id); opened.push(id); changed=true; } });
+  (st.unlocked||[]).concat(st.extra||[]).forEach(id=>{ if(!state.unlocked.includes(id)){ state.unlocked.push(id); opened.push(id); changed=true; } });
+  if(state.req && state.unlocked.includes(state.req.act)){ state.req=null; changed=true; }
   const newRev = (st.revealed||[]).filter(id=>!(state.remoteRevealed||[]).includes(id));
   if(newRev.length){ newRev.forEach(id=>{ if(!state.unlocked.includes(id)) state.unlocked.push(id); const ra=act(id); if(ra && ra.mode==="eval"){ (state.evalRevealed=state.evalRevealed||{})[id]=true; } else applyReveal(id); }); state.remoteRevealed = st.revealed.slice(); changed=true; }
   if(!changed) return;
@@ -1363,8 +1389,12 @@ document.addEventListener("click", e=>{
     state.current=d.go; save(); render(); window.scrollTo(0,0); return;
   }
   if(d.sujet){
-    if(sujetLocked()){ toast("Sujet verrouillé."); return; }
-    state.sujet=Number(d.sujet); save(); render(); toast(`Sujet ${state.sujet} choisi.`); return;
+    const n = Number(d.sujet);
+    if(n===state.sujet) return;
+    if(sujetLocked()){ toast("Sujet verrouillé depuis la validation d'une évaluation."); return; }
+    if(state.sujet && hasWork() && !confirm(`Passer au sujet ${n} ? Vos réponses du sujet ${state.sujet} sont gardées : vous pourrez y revenir.`)) return;
+    if(state.sujet) switchSujet(n); else state.sujet = n;
+    save(); scheduleSync(); render(); toast(`Sujet ${n} choisi.`); return;
   }
   if(d.qcm){ state.ans[d.qcm]=Number(d.v); save(); renderMain(); return; }
   if(d.level){ state.ans[d.level]=Number(d.v); save(); render(); return; }
@@ -1401,6 +1431,7 @@ document.addEventListener("click", e=>{
   if(t.id==="btnDossier"){ openDrawer(); return; }
   if(t.id==="btnJoin"){ doJoin(); return; }
   if(t.id==="btnAccess"){ doAccess(); return; }
+  if(d.req){ state.req = {act:d.req, at:Date.now()}; save(); syncNow(); renderMain(); toast("Demande envoyée à votre formateur."); return; }
   if(t.id==="btnLLogin"){ doLocalTeacherLogin(); return; }
   if(t.id==="btnOffline"){ state.offline=true; save(); render(); toast("Mode sans connexion : votre formateur vous donnera des codes."); return; }
   if(t.id==="btnPrint"){ window.print(); return; }
@@ -1603,7 +1634,7 @@ function renderT(){
   document.body.classList.toggle("proj", T.proj);
   if(!ONLINE){
     if(!localTeacherOK()){ m.innerHTML = renderTeacherLogin("t"); return; }
-    m.innerHTML = `<div class="card"><div class="kicker">Espace formateur</div><h2>Base de données non configurée</h2><p>Renseignez <b>SUPABASE_URL</b> et <b>SUPABASE_KEY</b> en haut du fichier (voir le guide). En attendant, voici les codes et les corrigés pour animer en mode hors ligne.</p></div>` + renderTeacher();
+    m.innerHTML = `<div class="card"><div class="kicker">Espace formateur</div><h2>Base de données non configurée</h2><p><b>Sans base de données, aucune information ne remonte des étudiants vers cette page</b> : ni les inscrits, ni leur avancement, ni leurs demandes. Pour les voir, branchez le projet Supabase en renseignant <b>SUPABASE_URL</b> et <b>SUPABASE_KEY</b> en haut du fichier (voir le guide). En attendant, voici les codes et les corrigés pour animer en mode hors ligne.</p></div>` + renderTeacher();
     return;
   }
   if(!T.code){
@@ -1630,6 +1661,7 @@ function renderT(){
     </div>
   </div>`;
   if(T.err) h += `<p class="fb ko">${esc(T.err)}</p>`;
+  h += renderRequests();
 
   // Pilotage
   h += `<div class="card no-proj"><div class="kicker">Pilotage</div><h2>Activités</h2>
@@ -1648,24 +1680,30 @@ function renderT(){
     </table>
     <p class="mini">Entraînement : les étudiants voient la correction dès qu'ils vérifient ; « Révéler » la donne à tous. Évaluation : ils répondent sans correction ; « Corriger au tableau » affiche la correction et leur note sur leur écran, et les résultats ici. Ces deux actions ne peuvent pas être annulées chez les étudiants.</p></div>`;
 
-  h += renderClassView();
-
   // Participants
-  if(!T.anon && !T.proj){
+  if(!T.proj){
     const trainActs = ACTIVITIES.filter(a=>a.mode==="train"), evalActs = ACTIVITIES.filter(a=>a.mode==="eval");
     const trainMax = trainActs.reduce((x,a)=>x+activityMax(a),0);
-    h += `<div class="card"><div class="kicker">Suivi individuel · ne pas projeter</div><h2>Participants</h2>
-    <div style="overflow-x:auto"><table><tr><th>Étudiant</th><th>Sujet</th><th>Étape en cours</th><th class="r">Entraînement</th>${evalActs.map(a=>`<th class="r">${esc(a.title)}</th>`).join("")}<th>Indices IA</th><th>Vu</th><th></th></tr>
+    h += `<div class="card"><div class="kicker">Suivi individuel${T.anon?" · prénoms masqués":" · ne pas projeter"}</div><h2>Inscrits et avancement (${T.parts.length})</h2>
+    ${T.parts.length?"":'<p class="mini">Personne n\'a encore rejoint la séance. Les étudiants saisissent le code d\'accès, puis le code de séance affiché ci-dessus.</p>'}
+    <div style="overflow-x:auto"><table><tr><th>Étudiant</th><th>Sujet</th><th>Étape en cours</th><th>Avancement</th><th>Demande</th><th class="r">Entraînement</th>${evalActs.map(a=>`<th class="r">${esc(a.title)}</th>`).join("")}${T.anon?"":"<th>Indices IA</th>"}<th>Vu</th><th></th></tr>
     ${T.parts.map((p,i)=>{ const d=p.data||{}; const sc=d.scores||{}; const ck=d.checked||{};
       const tr = trainActs.reduce((x,a)=>x+(ck[a.id]?(sc[a.id]||0):0),0);
       const cur = ACTIVITIES.find(a=>a.id===d.current);
-      return `<tr><td>${esc(p.name)}</td><td>${p.sujet||"–"}</td><td class="mini">${cur?esc(cur.title):"–"}</td><td class="r">${tr} / ${trainMax}</td>
+      const nDone = ACTIVITIES.filter(a=>a.id!=="a1" && (d.done||{})[a.id]).length, nAll = ACTIVITIES.length-1;
+      const rq = pendingReq(p), rqa = rq && act(rq.act);
+      return `<tr><td>${who(p,i)}</td><td>${p.sujet||"–"}</td><td class="mini">${cur?esc(cur.title):"–"}</td>
+      <td><div class="pbar"><span style="width:${Math.round(nDone/nAll*100)}%"></span></div><span class="mini">${nDone} / ${nAll} étapes</span></td>
+      <td>${rqa?`<button class="small" data-grant="${rq.act}" data-ids="${p.id}">Ouvrir « ${esc(rqa.title)} »</button>`:'<span class="mini">–</span>'}</td>
+      <td class="r">${tr} / ${trainMax}</td>
       ${evalActs.map(a=>`<td class="r">${ck[a.id]?`<b>${sc[a.id]||0}</b> / ${activityMax(a)}`:'<span class="mini">non validée</span>'}</td>`).join("")}
-      <td>${iaCell(p)}</td>
+      ${T.anon?"":`<td>${iaCell(p)}</td>`}
       <td class="mini">${p.seen<20?"en ligne":(p.seen<120?p.seen+" s":Math.round(p.seen/60)+" min")}</td>
       <td><button class="linkbtn" data-kick="${p.id}">Retirer</button></td></tr>`; }).join("")}
     </table></div></div>`;
   }
+
+  h += renderClassView();
 
   // Corrigés + purge
   h += `<div class="card no-proj"><div class="kicker">Outils</div>
@@ -1681,6 +1719,24 @@ function renderKey(){
   return `<div style="overflow-x:auto;margin-top:18px"><table><tr><th>Sujet</th><th>Entreprise</th><th class="r">Chiffre faux</th><th class="r">Ventes HT</th><th class="r">vs N−1</th><th class="r">vs budget</th><th>Prime</th><th class="r">Marge · taux</th><th class="r">Résultat</th></tr>${rows}</table></div>`;
 }
 
+function pendingReq(p){
+  const r = (p.data||{}).req; if(!r || !r.act) return null;
+  if(T.st.unlocked.includes(r.act) || (p.extra||[]).includes(r.act)) return null;
+  return r;
+}
+function renderRequests(){
+  if(T.proj) return "";
+  const groups = {};
+  T.parts.forEach((p,i)=>{ const r = pendingReq(p); if(r){ (groups[r.act] = groups[r.act] || []).push({p,i}); } });
+  const ids = ACTIVITIES.map(a=>a.id).filter(id=>groups[id]);
+  if(!ids.length) return "";
+  return `<div class="card no-proj reqcard"><div class="kicker">Demandes d'ouverture</div><h2>${ids.reduce((x,id)=>x+groups[id].length,0)} étudiant(s) demandent la suite</h2>
+    ${ids.map(id=>{ const a = act(id), g = groups[id];
+      return `<div class="reqrow"><div><b>${esc(a.title)}</b> <span class="mtag m-${a.mode}">${MODE_LABEL[a.mode]}</span><div class="mini">${g.map(x=>`${who(x.p,x.i)} <button class="linkbtn" data-grant="${id}" data-ids="${x.p.id}">ouvrir</button>`).join(" · ")}</div></div>
+      <div class="actions"><button class="small" data-grant="${id}" data-ids="${g.map(x=>x.p.id).join(",")}">Ouvrir pour ${g.length>1?"ces "+g.length+" étudiants":"cet étudiant"}</button><button class="small ghost" data-open="${id}">Ouvrir pour toute la classe</button></div></div>`; }).join("")}
+    ${ids.some(id=>act(id).mode==="eval")?'<p class="mini">Attention : ouvrir une évaluation à quelques étudiants seulement les fait commencer avant les autres.</p>':""}
+  </div>`;
+}
 function partIa(p){
   const d = p.data||{}, out = [];
   ACTIVITIES.filter(a=>a.mode!=="apport").forEach(a=>{ const r = iaSignals((d.integ||{})[a.id], d.ans, a); if(r.level!=="aucun") out.push({a, r}); });
@@ -1784,6 +1840,8 @@ document.addEventListener("click", e=>{
   if(d.view){ T.view=d.view; T.msgIdx=0; renderT(); return; }
   if(d.msg){ T.msgIdx=Math.max(0,T.msgIdx+Number(d.msg)); renderT(); return; }
   if(d.peek){ T.peek[d.peek]=true; renderT(); return; }
+  if(d.grant){ const ids = (d.ids||"").split(",").filter(Boolean); t.disabled = true;
+    rpc("m24_grant",{p_code:T.code,p_secret:T.secret,p_ids:ids,p_act:d.grant}).then(()=>{ toast(`« ${act(d.grant).title} » ouverte pour ${ids.length} étudiant(s).`); refresh(); }).catch(err=>{ toast(err.message); t.disabled=false; }); return; }
   if(d.kick){ if(prompt("Tapez RETIRER pour supprimer ce participant et ses réponses.")==="RETIRER"){ rpc("m24_kick",{p_code:T.code,p_secret:T.secret,p_id:d.kick}).then(()=>refresh()).catch(err=>toast(err.message)); } return; }
   if(d.t==="anon"){ T.anon=!T.anon; renderT(); return; }
   if(d.t==="proj"){ T.proj=!T.proj; renderT(); window.scrollTo(0,0); return; }

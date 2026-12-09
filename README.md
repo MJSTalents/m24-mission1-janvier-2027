@@ -95,6 +95,15 @@ Dans chaque étape, une barre **« Le sujet »** reste collée en haut de l'écr
 - Réponse à la direction : les messages à la direction défilent un par un pour en débattre, et un tableau montre que les conclusions changent selon le sujet.
 - Évaluation 2 (ticket de sortie) : répartition des auto-positionnements sur le critère 1 de la grille E1.
 
+**Changer de sujet**
+Un étudiant peut changer de numéro de sujet dans le Briefing à tout moment avant de valider sa première évaluation. Les réponses de chaque sujet sont gardées : il peut revenir au précédent. Après la validation d'une évaluation, le sujet est verrouillé pour que la note corresponde à ses chiffres.
+
+**Demander la suite**
+En bas de chaque étape, l'étudiant qui a fini clique sur « Demander l'ouverture de la suite ». Les demandes apparaissent en haut de votre page, regroupées par étape : « Ouvrir pour ces étudiants » (eux seuls avancent, les autres restent sur l'étape en cours), « ouvrir » pour un seul étudiant, ou « Ouvrir pour toute la classe ». Sans base de données, il n'y a pas de demande possible : l'étudiant vous demande le code oralement.
+
+**Inscrits et avancement**
+Le tableau « Inscrits et avancement » est affiché sous le pilotage, même quand les prénoms sont masqués (« Étudiant 01… »). Il montre le sujet, l'étape en cours, une barre d'avancement, la demande en attente et les notes. Les indices IA n'apparaissent que prénoms affichés.
+
 **Fin de séance**
 1. Les étudiants enregistrent leur livrable en PDF (bouton « Mon livrable ») et le déposent sur l'ENT.
 2. Vous notez ce que vous voulez garder (capture d'écran des résultats), puis **Purger la séance** : toutes les réponses sont effacées définitivement.
