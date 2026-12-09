@@ -702,7 +702,8 @@ function buildSort(v){
 function buildActivities(v,c){
   const p=v.p7, w=v.web, t=v.ticket, first=v.dir.split(" ")[0];
   const choiceHTML = `<div class="q no-print"><span class="lbl">Votre sujet (le formateur vous indique votre numéro)</span>
-     <div class="choices" id="sujetChoices">${VARIANTS.map(x=>`<button class="choice ${state.sujet===x.n?"sel":""}" data-sujet="${x.n}" ${sujetLocked()&&state.sujet!==x.n?"disabled":""}>Sujet ${x.n}</button>`).join("")}</div>
+     <div class="choices" id="sujetChoices">${VARIANTS.map(x=>{ const open = sujetOpen(x.n); return `<button class="choice ${state.sujet===x.n?"sel":""} ${open?"":"locknext"}" data-sujet="${x.n}" ${(sujetLocked()&&state.sujet!==x.n)||!open?"disabled":""} ${open?"":'title="Pas encore ouvert par votre formateur"'}>${open?"":LOCK+" "}Sujet ${x.n}</button>`; }).join("")}</div>
+     ${VARIANTS.some(x=>!sujetOpen(x.n))?'<div class="mini">Les sujets avec un cadenas seront ouverts par votre formateur.</div>':""}
      <div class="mini">${sujetLocked()?"Sujet verrouillé : vous avez validé une évaluation sur ce sujet, votre note doit correspondre à vos chiffres.":(state.sujet?"Vous pouvez changer de sujet à tout moment avant la première évaluation : les réponses de chaque sujet sont gardées.":"Dans une équipe, chacun prend un numéro différent : même méthode, chiffres différents.")}</div></div>`;
   return [
   {
@@ -854,7 +855,7 @@ function buildActivities(v,c){
    ========================================================= */
 const KEY = "m24-mission1-v4";
 let mem = null;
-function blank(){ return {prenom:"", initiale:"", online:null, offline:false, remoteRevealed:[], evalRevealed:{}, sujet:null, unlocked:["a1"], current:"a1", ans:{}, checked:{}, hints:{}, revealed:{}, attempts:{}, done:{}, integ:{}, work:{}, req:null}; }
+function blank(){ return {prenom:"", initiale:"", online:null, offline:false, remoteRevealed:[], evalRevealed:{}, sujet:null, unlocked:["a1"], current:"a1", ans:{}, checked:{}, hints:{}, revealed:{}, attempts:{}, done:{}, integ:{}, work:{}, req:null, openSujets:[1]}; }
 function load(){
   try{ const s = localStorage.getItem(KEY); if(s) return JSON.parse(s); }catch(e){}
   return mem || null;
@@ -878,6 +879,7 @@ function rebuild(){
 function displayName(){ const p=(state.prenom||"").trim(), i=(state.initiale||"").trim(); return p ? (i ? `${p} ${i.toUpperCase()}.` : p) : ""; }
 function needJoin(){ return ONLINE && !state.online && !state.offline; }
 function makeCtx(n){ const v=VARIANTS.find(x=>x.n===n)||VARIANTS[0]; const c=compute(v); return {V:v, C:c, anom:buildAnomalies(v,c), sort:buildSort(v), acts:buildActivities(v,c)}; }
+function sujetOpen(n){ return (state.openSujets||[1]).includes(n) || state.sujet===n; }
 function sujetLocked(){ return ["e1","a7"].some(id=>state.checked && state.checked[id]); }
 const WORK_KEYS = ["ans","checked","done","hints","revealed","attempts","integ"];
 function hasWork(){ return Object.keys(state.ans||{}).some(k=>k!=="b1") || Object.keys(state.checked||{}).length>0; }
@@ -1280,6 +1282,12 @@ function resetLocal(msg){
 }
 const RESET_RX = /réinitialis|Séance inconnue/i;
 function applyRemote(st, silent){
+  if(st && Array.isArray(st.sujets)){
+    const before = (state.openSujets||[1]).join(","), now = st.sujets.slice().sort().join(",");
+    if(before!==now){ const added = st.sujets.filter(n=>!(state.openSujets||[1]).includes(n)); state.openSujets = st.sujets.slice().sort(); save();
+      if(added.length && !silent) toast(`Nouveau sujet ouvert par votre formateur : ${added.map(n=>"Sujet "+n).join(", ")}.`);
+      if(state.current==="a1"){ rebuild(); renderMain(); } }
+  }
   if(st && state.online && (st.removed===true || st.exists===false)){
     resetLocal(st.exists===false ? "La séance a été supprimée par votre formateur." : "Votre formateur a réinitialisé la séance : vos réponses ont été effacées. Reconnectez-vous pour repartir de zéro.");
     return;
@@ -1435,6 +1443,7 @@ function renderTeacher(){
   <h3>Codes</h3>
   <table><tr><th>Moment</th><th>Activité</th><th>Code à donner</th><th class="r">Points max</th></tr>
   ${ACTIVITIES.map(a=>`<tr><td>${esc(a.when)}</td><td>${MODE_LABEL[a.mode]} · ${esc(a.title)}</td><td><b>${a.code||"ouverte"}</b></td><td class="r">${activityMax(a)||"–"}</td></tr>`).join("")}
+  <tr><td>au choix</td><td>Ouvrir les sujets 2 à 5</td><td><b>S2-VEZERE · S3-SAINTMARTIAL · S4-GRENIER · S5-ALTITUDE</b></td><td></td></tr>
   <tr><td>après l'évaluation 1</td><td>Afficher la correction de l'évaluation 1</td><td><b>CORRIGE1</b></td><td></td></tr>
   <tr><td>après l'évaluation 2</td><td>Afficher la correction de l'évaluation 2</td><td><b>CORRIGE2</b></td><td></td></tr>
   </table>
@@ -1465,6 +1474,7 @@ document.addEventListener("click", e=>{
   if(d.sujet){
     const n = Number(d.sujet);
     if(n===state.sujet) return;
+    if(!sujetOpen(n)){ toast("Ce sujet n'est pas encore ouvert par votre formateur."); return; }
     if(sujetLocked()){ toast("Sujet verrouillé depuis la validation d'une évaluation."); return; }
     if(state.sujet && hasWork() && !confirm(`Passer au sujet ${n} ? Vos réponses du sujet ${state.sujet} sont gardées : vous pourrez y revenir.`)) return;
     if(state.sujet) switchSujet(n); else state.sujet = n;
@@ -1534,6 +1544,9 @@ $("#codeForm").addEventListener("submit", e=>{
   const c = norm($("#codeInput").value);
   if(!c) return;
   if(c===norm(TEACHER_CODE)){ state.current="formateur"; save(); render(); $("#codeInput").value=""; return; }
+  const sj = {"S2-VEZERE":2,"S3-SAINTMARTIAL":3,"S4-GRENIER":4,"S5-ALTITUDE":5}[c];
+  if(sj){ if(state.online){ $("#codeInput").value=""; toast("Les sujets sont ouverts par votre formateur."); return; }
+    state.openSujets = Array.from(new Set((state.openSujets||[1]).concat(sj))).sort(); state.current="a1"; save(); render(); $("#codeInput").value=""; toast(`Sujet ${sj} ouvert.`); return; }
   const rv = {CORRIGE1:"e1", CORRIGE2:"a7"}[c];
   if(rv && state.online){ $("#codeInput").value=""; toast("La correction des évaluations est affichée par votre formateur."); return; }
   if(rv){ (state.evalRevealed=state.evalRevealed||{})[rv]=true; if(!state.unlocked.includes(rv)) state.unlocked.push(rv); state.current=rv; save(); render(); $("#codeInput").value=""; toast("Correction affichée : "+act(rv).title); return; }
@@ -1742,6 +1755,10 @@ function renderT(){
   h += renderRequests();
 
   // Pilotage
+  const openS = (T.st.sujets||[1]);
+  h += `<div class="card no-proj"><div class="kicker">Pilotage</div><h2>Sujets ouverts aux étudiants</h2>
+    <div class="choices">${VARIANTS.map(x=>`<button class="choice ${openS.includes(x.n)?"sel":""}" data-sujetopen="${x.n}" ${x.n===1?"disabled title=\"Le sujet 1 est toujours ouvert\"":""}>${openS.includes(x.n)?"✓":LOCK} Sujet ${x.n} · ${esc(x.nom)}</button>`).join("")}</div>
+    <p class="mini">Cliquez sur un sujet pour l'ouvrir ou le refermer. Un étudiant qui a déjà commencé un sujet le garde même si vous le refermez.</p></div>`;
   h += `<div class="card no-proj"><div class="kicker">Pilotage</div><h2>Activités</h2>
     ${nextA?`<div class="actions" style="margin:6px 0 18px"><button data-t="next">Ouvrir l'activité suivante : ${esc(nextA.title)}</button></div>`:`<p class="mini">Toutes les activités sont ouvertes.</p>`}
     <table class="pilot"><tr><th>#</th><th>Type</th><th>Activité</th><th>Moment</th><th class="r">Fait</th><th class="r">Score moyen</th><th>Accès</th><th>Correction</th><th></th></tr>
@@ -1929,6 +1946,8 @@ document.addEventListener("click", e=>{
   if(d.t==="anon"){ T.anon=!T.anon; renderT(); return; }
   if(d.t==="proj"){ T.proj=!T.proj; renderT(); window.scrollTo(0,0); return; }
   if(d.t==="next"){ openNext(); return; }
+  if(d.sujetopen){ const n=Number(d.sujetopen); if(n===1) return; const cur=new Set(T.st.sujets||[1]); cur.has(n)?cur.delete(n):cur.add(n); cur.add(1);
+    rpc("m24_set_sujets",{p_code:T.code,p_secret:T.secret,p_sujets:[...cur].sort()}).then(st=>{ T.st=st; renderT(); toast(`Sujet ${n} ${cur.has(n)?"ouvert":"refermé"}.`); }).catch(err=>toast(err.message)); return; }
   if(d.t==="key"){ T.showKey=!T.showKey; renderT(); return; }
   if(d.t==="logout"){ logoutT(); renderT(); return; }
   if(d.t==="purge"){
