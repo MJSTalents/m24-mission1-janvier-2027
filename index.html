@@ -1932,8 +1932,14 @@ document.addEventListener("click", e=>{
   if(d.t==="key"){ T.showKey=!T.showKey; renderT(); return; }
   if(d.t==="logout"){ logoutT(); renderT(); return; }
   if(d.t==="purge"){
-    if(confirm(`Effacer définitivement les réponses des ${T.parts.length} participant(s) de la séance ${T.code} ?\n\nLes étudiants connectés sont déconnectés et repartent de zéro. Les étapes sont refermées. La séance et son code d'entrée sont conservés.`)){
-      rpc("m24_purge",{p_code:T.code,p_secret:T.secret}).then(r=>{ toast(`${r.deleted} participant(s) et leurs réponses effacés. La séance repart de zéro.`); refresh(); }).catch(err=>toast(err.message));
+    if(confirm(`Effacer définitivement les réponses des ${T.parts.length} participant(s) de la séance ${T.code} ?\n\nToutes les étapes sont refermées (seul le Briefing reste ouvert), les corrections masquées, et les étudiants connectés repartent de zéro. La séance et son code d'entrée sont conservés.`)){
+      rpc("m24_purge",{p_code:T.code,p_secret:T.secret}).then(async r=>{
+        // remise à zéro complète : seul le Briefing reste ouvert, aucune correction affichée
+        try{ T.st = await rpc("m24_set_session",{p_code:T.code,p_secret:T.secret,p_unlocked:["a1"],p_revealed:[]}); }catch(e){}
+        Object.assign(T, {parts:[], peek:{}, view:"a2", msgIdx:0, showKey:false, proj:false, anon:true});
+        toast(`Remise à zéro : ${r.deleted} participant(s) et leurs réponses effacés, toutes les étapes refermées.`);
+        await refresh(); window.scrollTo(0,0);
+      }).catch(err=>toast(err.message));
     }
     return;
   }
