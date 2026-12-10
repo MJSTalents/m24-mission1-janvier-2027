@@ -1451,6 +1451,7 @@ function renderAccess(){
 }
 function doAccess(){
   const c = ($("#aCode").value||"").trim().toUpperCase().replace(/\s+/g,"");
+  if(norm(c)===norm(TEACHER_CODE)){ state.access = true; state.view = "seq"; state.current = "formateur"; save(); render(); window.scrollTo(0,0); return; }
   if(sha256(c)===ACCESS_HASH){ state.access = true; state.view = "home"; save(); render(); window.scrollTo(0,0); }
   else { const m=$("#aMsg"); m.textContent="Code d'accès incorrect."; m.style.color="var(--ko)"; }
 }
@@ -1458,7 +1459,7 @@ const SESS = {list:null, at:0};
 async function loadSessions(){
   if(Date.now()-SESS.at < 15000 && SESS.list!==null) return;
   SESS.at = Date.now();
-  try{ const r = await rpc("m24_list_sessions", {}); SESS.list = Array.isArray(r) ? r : []; }catch(e){ SESS.list = NOFN.test(e.message) ? false : []; }
+  try{ const r = await rpc("m24_list_sessions", {}); SESS.list = Array.isArray(r) ? r : []; SESS.down = false; }catch(e){ SESS.list = NOFN.test(e.message) ? false : []; SESS.down = !NOFN.test(e.message); }
   if(needJoin() && document.getElementById("jCode")){ const keep = {j:$("#jJoin")?$("#jJoin").value:"", p:$("#jPrenom").value, i:$("#jInit").value, c:$("#jCode").value}; render(); if($("#jJoin")) $("#jJoin").value=keep.j; $("#jPrenom").value=keep.p; $("#jInit").value=keep.i; if(keep.c) $("#jCode").value=keep.c; }
 }
 function gateLogo(){ const l=document.querySelector('.brandlogo'); return l?`<img class="gatelogo" src="${l.src}" alt="MJS Talents">`:""; }
@@ -1466,7 +1467,7 @@ function renderJoin(){
   setTimeout(loadSessions, 0);
   const sel = SESS.list===false
     ? `<label>Séance<input id="jCode" autocomplete="off" value="${esc(state.lastCode||"")}"></label>`
-    : `<label>Séance<select id="jCode">${SESS.list===null?'<option value="">Chargement…</option>':(SESS.list.length?'<option value=""></option>'+SESS.list.map(c=>`<option ${state.lastCode===c?"selected":""}>${esc(c)}</option>`).join(""):'<option value="">Aucune séance ouverte</option>')}</select></label>`;
+    : `<label>Séance<select id="jCode">${SESS.list===null?'<option value="">Chargement…</option>':(SESS.list.length?'<option value=""></option>'+SESS.list.map(c=>`<option ${state.lastCode===c?"selected":""}>${esc(c)}</option>`).join(""):(SESS.down?'<option value=""></option>':'<option value="">Aucune séance ouverte</option>'))}</select></label>`;
   return `<div class="gate">${gateLogo()}<h2>Connexion</h2>
   <div class="gatebox">
     ${sel}
@@ -1474,7 +1475,8 @@ function renderJoin(){
     <label>Initiale du nom<input id="jInit" class="init" maxlength="1" value="${esc(state.initiale)}"></label>
     <label>Code<input id="jJoin" autocomplete="off" autocapitalize="characters"></label>
     <button id="btnJoin">Se connecter</button>
-    ${/[?&]horsligne/.test(location.search)?'<button class="linkbtn" id="btnOffline">Travailler sans connexion</button>':""}
+    ${SESS.down?'<p class="mini">Connexion au serveur impossible pour le moment.</p>':""}
+    ${(SESS.down || /[?&]horsligne/.test(location.search))?'<button class="linkbtn" id="btnOffline">Travailler sans connexion</button>':""}
     <p class="mini" id="joinMsg"></p>
   </div></div>`;
 }
