@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mission Clôture de décembre – M2.4</title>
+<title>Connexion</title>
 <style>
 :root{
   --bg:#f9f9f9; --paper:#ffffff; --ink:#111111; --ink-2:#636363; --ink-3:#a4a4a4;
@@ -378,6 +378,16 @@ body.home .layout{margin-left:auto!important;margin-right:auto!important}
 body.home footer.legal{margin-right:0!important}
 .barcode{display:flex}.barcode input{border:1px solid var(--ink);border-right:0;padding:0 12px;height:44px;font:inherit;font-size:12px;letter-spacing:.1em;text-transform:uppercase;width:190px;min-width:0}
 @media (max-width:700px){ .hud .score,.hud #btnDossier{display:none!important} #btnHome{height:40px;padding:0 12px;letter-spacing:.08em} .hstats{grid-template-columns:repeat(2,minmax(0,1fr))} .homepage .hello{font-size:24px} .barcode input{width:130px} }
+body.gateonly header,body.gateonly .progress,body.gateonly #nav,body.gateonly .actionbar,body.gateonly footer.legal,body.gateonly #fabSujet,body.gateonly .drawer,body.gateonly .shade,body.gateonly #wm{display:none!important}
+body.gateonly .layout{max-width:420px!important;margin:0 auto!important;padding-top:8vh}
+.gate{background:var(--paper);border:1px solid var(--line);padding:36px 34px;text-align:left}
+.gatelogo{display:block;height:52px;margin:0 auto 14px}
+.gate h2{text-align:center;font-size:20px;font-weight:500;letter-spacing:.08em;margin:0 0 22px}
+.gatebox{display:flex;flex-direction:column;gap:14px}
+.gatebox label{display:flex;flex-direction:column;gap:6px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2)}
+.gatebox input,.gatebox select{height:44px;border:1px solid var(--line-2);padding:0 12px;font:inherit;font-size:16px;letter-spacing:normal;text-transform:none;color:var(--ink);background:#fff;border-radius:0}
+.gatebox input.init{width:64px}
+.gatebox button{margin-top:6px}
 .coursLocked{padding:14px 16px;border:1px dashed #d8d2c6;color:#8a8276;background:#faf8f4}
 .rtitle b{margin-right:6px}.rbtn button{white-space:nowrap;padding:0 12px;letter-spacing:.06em;max-width:100%}
 .roadmap .rside{flex:1 1 280px;display:flex;flex-direction:column;gap:14px}
@@ -1434,11 +1444,10 @@ function nextRequestHTML(na){
   return `<span class="mini">Étape suivante : demandez le code à votre formateur et saisissez-le en haut de l'écran.</span>`;
 }
 function renderAccess(){
-  return `<div class="card"><div class="kicker">Accès à l'exercice</div><h2>Code d'accès</h2>
-  <div class="meta">Saisissez le code d'accès donné par votre formateur pour commencer.</div>
-  <div class="joinbox"><label>Code d'accès<input id="aCode" autocomplete="off" autocapitalize="characters" placeholder="Code donné en séance"></label></div>
-  <div class="actions"><button id="btnAccess">Accéder à l'exercice</button></div>
-  <p class="mini" id="aMsg"></p></div>`;
+  return `<div class="gate">${gateLogo()}<h2>Connexion</h2>
+  <div class="gatebox"><label>Code<input id="aCode" autocomplete="off" autocapitalize="characters"></label>
+  <button id="btnAccess">Se connecter</button>
+  <p class="mini" id="aMsg"></p></div></div>`;
 }
 function doAccess(){
   const c = ($("#aCode").value||"").trim().toUpperCase().replace(/\s+/g,"");
@@ -1452,19 +1461,22 @@ async function loadSessions(){
   try{ const r = await rpc("m24_list_sessions", {}); SESS.list = Array.isArray(r) ? r : []; }catch(e){ SESS.list = NOFN.test(e.message) ? false : []; }
   if(needJoin() && document.getElementById("jCode")){ const keep = {j:$("#jJoin")?$("#jJoin").value:"", p:$("#jPrenom").value, i:$("#jInit").value, c:$("#jCode").value}; render(); if($("#jJoin")) $("#jJoin").value=keep.j; $("#jPrenom").value=keep.p; $("#jInit").value=keep.i; if(keep.c) $("#jCode").value=keep.c; }
 }
+function gateLogo(){ const l=document.querySelector('.brandlogo'); return l?`<img class="gatelogo" src="${l.src}" alt="MJS Talents">`:""; }
 function renderJoin(){
   setTimeout(loadSessions, 0);
-  return `<div class="card"><div class="kicker">Connexion à la séance</div><h2>Bienvenue</h2>
-  <div class="meta">Choisissez votre séance, saisissez le code d'entrée donné par votre formateur, votre prénom et l'initiale de votre nom.</div>
-  <div class="joinbox">
-    ${SESS.list===false?`<label>Code de séance<input id="jCode" placeholder="ex. RCD19-S1" autocomplete="off" value="${esc(state.lastCode||"")}"></label>`:`<label>Séance<select id="jCode">${SESS.list===null?'<option value="">Chargement des séances…</option>':(SESS.list.length?'<option value="">Choisissez votre séance</option>'+SESS.list.map(c=>`<option ${state.lastCode===c?"selected":""}>${esc(c)}</option>`).join(""):'<option value="">Aucune séance ouverte pour l\'instant</option>')}</select></label>
-    <label>Code d'entrée<input id="jJoin" autocomplete="off" autocapitalize="characters" placeholder="Donné par le formateur"></label>`}
-    <label>Prénom<input id="jPrenom" maxlength="30" placeholder="Léa" value="${esc(state.prenom)}"></label>
-    <label>Initiale du nom<input id="jInit" class="init" maxlength="1" placeholder="M" value="${esc(state.initiale)}"></label>
-  </div>
-  <div class="actions"><button id="btnJoin">Rejoindre la séance</button><button class="linkbtn" id="btnOffline">Travailler sans connexion</button></div>
-  <p class="mini" id="joinMsg">Seuls votre prénom et l'initiale de votre nom sont enregistrés, avec vos réponses. Elles sont effacées à la fin de la séance.</p>
-  </div>`;
+  const sel = SESS.list===false
+    ? `<label>Séance<input id="jCode" autocomplete="off" value="${esc(state.lastCode||"")}"></label>`
+    : `<label>Séance<select id="jCode">${SESS.list===null?'<option value="">Chargement…</option>':(SESS.list.length?'<option value=""></option>'+SESS.list.map(c=>`<option ${state.lastCode===c?"selected":""}>${esc(c)}</option>`).join(""):'<option value="">Aucune séance ouverte</option>')}</select></label>`;
+  return `<div class="gate">${gateLogo()}<h2>Connexion</h2>
+  <div class="gatebox">
+    ${sel}
+    <label>Prénom<input id="jPrenom" maxlength="30" autocomplete="given-name" value="${esc(state.prenom)}"></label>
+    <label>Initiale du nom<input id="jInit" class="init" maxlength="1" value="${esc(state.initiale)}"></label>
+    <label>Code<input id="jJoin" autocomplete="off" autocapitalize="characters"></label>
+    <button id="btnJoin">Se connecter</button>
+    ${/[?&]horsligne/.test(location.search)?'<button class="linkbtn" id="btnOffline">Travailler sans connexion</button>':""}
+    <p class="mini" id="joinMsg"></p>
+  </div></div>`;
 }
 async function doJoin(){
   const code = ($("#jCode").value||"").trim().toUpperCase().replace(/\s+/g,"");
@@ -1812,7 +1824,8 @@ function renderTeacher(){
 }
 function render(){ rebuild(); if(!TEACHER_MODE && state.view===undefined) state.view = "home";
   if(homeMode()){ renderHeader(); $("#nav").innerHTML=""; actionBar(null); $("#main").innerHTML = renderHome(); renderWatermark(); if(drawerOpen) closeDrawer(); return; }
-  renderHeader(); renderNav(); renderMain(); renderWatermark(); markStart(); if(!drawerOpen && !TEACHER_MODE && state.sujet && canPin() && pinPref()) drawerOpen = true; if(drawerOpen) renderDrawer(); scrollNavIntoView(); }
+  renderHeader(); renderNav(); renderMain();
+  { const gate = !TEACHER_MODE && !!document.querySelector('#main .gate'); document.body.classList.toggle('gateonly', gate); document.title = gate ? 'Connexion' : 'Mission Clôture de décembre – M2.4'; } renderWatermark(); markStart(); if(!drawerOpen && !TEACHER_MODE && state.sujet && canPin() && pinPref()) drawerOpen = true; if(drawerOpen) renderDrawer(); scrollNavIntoView(); }
 
 /* =========================================================
    Événements
