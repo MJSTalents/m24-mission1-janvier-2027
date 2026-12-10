@@ -355,29 +355,54 @@ body.pinned .abin .nt,body.pinned .abin .pt,body.pinned .abin .dossier span{disp
 .roadmap{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start;margin-bottom:24px}
 .roadmap .rmain{flex:999 1 760px;min-width:0}
 .lex dt{font-weight:600;margin-top:12px}.lex dd{margin:2px 0 0 0;color:#444}
-.homepage{max-width:1040px;margin:0 auto;padding:8px 0 40px}
-.homepage .hello{font-size:30px;font-weight:500;margin:6px 0 4px}
-.hstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:22px 0}
-.hstat{background:var(--paper);border:1px solid var(--line);padding:16px 18px}.hstat b{display:block;font-size:26px;font-weight:500;margin-top:6px}.hstat b.sm{font-size:15px;line-height:1.35}
-.hnext{background:#1a1a1a;color:#fff;padding:22px 26px;display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap}
-.hnext .kicker{color:var(--gold)}.hnt{font-size:20px;margin:6px 0 4px}.hnd{color:#d9d4ca;font-size:14px}
-.hnext button{background:var(--gold);border-color:var(--gold);color:#1a1a1a}
-.hsec{margin:34px 0 14px;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-2)}
-.seqgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
-.seqcard{background:var(--paper);border:1px solid var(--line);padding:22px;display:flex;flex-direction:column;gap:10px}
-.seqcard.live{border-color:var(--ink)}.seqcard.soon{background:var(--sand);color:var(--ink-2)}
-.seqt{font-size:19px;font-weight:500;color:var(--ink)}
-.ministeps{display:grid;grid-template-columns:repeat(10,1fr);gap:3px}.ministeps i{height:7px;background:#e6e1d6}.ministeps i.done{background:var(--ok)}.ministeps i.open{background:var(--beige)}.ministeps i.cur{background:var(--gold)}
-.evals{list-style:none;margin:0;padding:0;font-size:13px}.evals li{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding:6px 0}
-.evtag{align-self:flex-start;font-size:11px;letter-spacing:.12em;text-transform:uppercase;border:1px solid var(--ink-2);padding:3px 8px}
-.seqbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
-.seqbtns button{padding:0 16px;letter-spacing:.1em}
+.homepage{max-width:1080px;margin:0 auto;padding:12px 0 48px}
+.hhero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:28px;align-items:end;margin:8px 0 22px}
+.homepage .hello{font-size:34px;font-weight:500;margin:0 0 6px;letter-spacing:-.01em}
+.hsub{margin:0;color:var(--ink-2);font-size:14px}
+.hstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.hstat{background:var(--paper);border:1px solid var(--line);padding:14px 16px;min-width:0}
+.hstat span{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hstat b{display:block;font-size:28px;font-weight:500;line-height:1.1;margin-top:8px}.hstat b small{font-size:15px;color:var(--ink-2);font-weight:400}
+.hstat em{display:block;font-style:normal;font-size:12px;color:var(--ink-2);margin-top:2px;line-height:1.3}
+.hnext{background:#1a1a1a;color:#fff;padding:22px 26px;display:flex;justify-content:space-between;align-items:center;gap:18px}
+.hnext .kicker{color:var(--gold)}.hnt{font-size:21px;margin:6px 0 4px}.hnd{color:#d9d4ca;font-size:14px}
+.hnext button{background:var(--gold);border-color:var(--gold);color:#1a1a1a;white-space:nowrap}
+.hsec{margin:36px 0 12px;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-2);font-weight:500}
+.seqlive{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);background:var(--paper);border:1px solid var(--ink)}
+.slmain{padding:24px 26px;display:flex;flex-direction:column;gap:8px}.slmain p{margin:0}.slside{padding:24px 26px;border-left:1px solid var(--line);background:#fcfbf8}
+.seqt{font-size:22px;font-weight:500;color:var(--ink);line-height:1.25}
+.slprog{display:flex;align-items:center;gap:12px;margin-top:6px}.slprog .ministeps{flex:1}.slprog span{font-size:13px;color:var(--ink-2);min-width:38px;text-align:right}
+.ministeps{display:grid;grid-template-columns:repeat(10,1fr);gap:3px}.ministeps i{height:8px;background:#e6e1d6}.ministeps i.done{background:var(--ok)}.ministeps i.open{background:var(--beige)}.ministeps i.cur{background:var(--gold)}
+.evals{list-style:none;margin:10px 0 0;padding:0;font-size:14px}.evals li{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding:10px 0}.evals li b{font-weight:500;text-align:right}
+.seqbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.seqbtns button{padding:0 18px;letter-spacing:.1em}
+.seqlist{list-style:none;margin:0;padding:0;border:1px solid var(--line);background:var(--paper)}
+.seqlist li{display:grid;grid-template-columns:44px 130px minmax(0,1fr) auto;gap:16px;align-items:center;padding:14px 20px;border-top:1px solid var(--line);color:var(--ink-2)}
+.seqlist li:first-child{border-top:0}
+.sqn{width:32px;height:32px;border:1px solid var(--line-2);display:flex;align-items:center;justify-content:center;font-size:13px}
+.sqd b,.sqt b{display:block;color:var(--ink);font-weight:500}.sqd small,.sqt small{display:block;font-size:12.5px;margin-top:2px}
+.sqt b{font-size:15.5px}
+.sqe{display:flex;gap:10px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.sqlock{font-size:12px;white-space:nowrap}
+.evtag{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;border:1px solid var(--ink-2);padding:3px 8px;white-space:nowrap;color:var(--ink)}
+@media (max-width:980px){ .hhero{grid-template-columns:1fr;gap:16px} }
+@media (max-width:760px){
+  .hstats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .homepage .hello{font-size:26px}
+  .hnext{flex-direction:column;align-items:stretch;padding:20px}.hnext button{width:100%}
+  .seqlive{grid-template-columns:1fr}.slside{border-left:0;border-top:1px solid var(--line)}
+  .slmain,.slside{padding:20px}
+  .seqbtns button{flex:1}
+  .seqlist li{grid-template-columns:36px minmax(0,1fr);gap:4px 12px;padding:14px 16px}
+  .seqlist .sqn{grid-row:span 3;align-self:start}
+  .sqe{justify-content:flex-start}
+}
 body.home #nav,body.home .progress,body.home .drawer,body.home .shade,body.home #btnDossier,body.home .score,body.home #fabSujet{display:none!important}
 body.netlive .codebar{display:none}
 body.home .layout{margin-left:auto!important;margin-right:auto!important}
-body.home footer.legal{margin-right:0!important}
+body.home footer.legal{margin-right:auto!important;margin-left:auto!important;max-width:1080px}
 .barcode{display:flex}.barcode input{border:1px solid var(--ink);border-right:0;padding:0 12px;height:44px;font:inherit;font-size:12px;letter-spacing:.1em;text-transform:uppercase;width:190px;min-width:0}
-@media (max-width:700px){ .hud .score,.hud #btnDossier{display:none!important} #btnHome{height:40px;padding:0 12px;letter-spacing:.08em} .hstats{grid-template-columns:repeat(2,minmax(0,1fr))} .homepage .hello{font-size:24px} .barcode input{width:130px} }
+@media (max-width:700px){ .hud .score,.hud #btnDossier{display:none!important} #btnHome{height:40px;padding:0 12px;letter-spacing:.08em} .barcode input{width:130px} }
 body.gateonly header,body.gateonly .progress,body.gateonly #nav,body.gateonly .actionbar,body.gateonly footer.legal,body.gateonly #fabSujet,body.gateonly .drawer,body.gateonly .shade,body.gateonly #wm{display:none!important}
 body.gateonly .layout{max-width:420px!important;margin:0 auto!important;padding-top:8vh}
 .gate{background:var(--paper);border:1px solid var(--line);padding:36px 34px;text-align:left}
@@ -1197,12 +1222,12 @@ function badges(){
    Accueil : tableau de bord des séances du module
    ========================================================= */
 const SEQUENCES = [
-  {id:"s1", n:1, title:"Mission Clôture de décembre", theme:"Fiabiliser les données et lire un compte de résultat", date:"Jeudi 14 janvier 2027 · 13 h 30 – 17 h", crit:"C.18 · critère 1", ready:true},
-  {id:"s2", n:2, title:"Tableau de bord sous contrôle", theme:"Construire et interpréter un tableau de bord", date:"Lundi 25 janvier 2027 · 8 h 30 – 12 h", crit:"C.18 · critères 1 et 2", ready:false},
-  {id:"s3", n:3, title:"Le procès des écarts", theme:"Diagnostiquer les écarts", date:"Vendredi 29 janvier 2027 · 13 h 30 – 17 h", crit:"C.18 · critères 1 et 2", ready:false, eval:"Évaluation intermédiaire"},
-  {id:"s4", n:4, title:"CA en hausse, résultat en baisse", theme:"Expliquer la rentabilité et les causes de variation", date:"Mardi 9 février 2027 · 13 h 30 – 17 h", crit:"C.18 · critères 1 à 3", ready:false},
-  {id:"s5", n:5, title:"Budget limité", theme:"Choisir des leviers et synthétiser les performances", date:"Lundi 22 février 2027 · 8 h 30 – 12 h", crit:"C.18 · critères 1 à 3", ready:false},
-  {id:"s6", n:6, title:"Analyse complète d'une unité de vente", theme:"Évaluation finale et transfert professionnel", date:"Mardi 23 février 2027 · 13 h 30 – 17 h", crit:"C.18 · critères 1 à 3", ready:false, eval:"Évaluation finale"}
+  {id:"s1", n:1, title:"Mission Clôture de décembre", theme:"Fiabiliser les données et lire un compte de résultat", date:"Jeudi 14 janvier 2027 · 13 h 30 – 17 h", d1:"jeu. 14 janv.", h1:"13 h 30 – 17 h", crit:"C.18 · critère 1", ready:true},
+  {id:"s2", n:2, title:"Tableau de bord sous contrôle", theme:"Construire et interpréter un tableau de bord", date:"Lundi 25 janvier 2027 · 8 h 30 – 12 h", d1:"lun. 25 janv.", h1:"8 h 30 – 12 h", crit:"C.18 · critères 1 et 2", ready:false},
+  {id:"s3", n:3, title:"Le procès des écarts", theme:"Diagnostiquer les écarts", date:"Vendredi 29 janvier 2027 · 13 h 30 – 17 h", d1:"ven. 29 janv.", h1:"13 h 30 – 17 h", crit:"C.18 · critères 1 et 2", ready:false, eval:"Évaluation intermédiaire"},
+  {id:"s4", n:4, title:"CA en hausse, résultat en baisse", theme:"Expliquer la rentabilité et les causes de variation", date:"Mardi 9 février 2027 · 13 h 30 – 17 h", d1:"mar. 9 févr.", h1:"13 h 30 – 17 h", crit:"C.18 · critères 1 à 3", ready:false},
+  {id:"s5", n:5, title:"Budget limité", theme:"Choisir des leviers et synthétiser les performances", date:"Lundi 22 février 2027 · 8 h 30 – 12 h", d1:"lun. 22 févr.", h1:"8 h 30 – 12 h", crit:"C.18 · critères 1 à 3", ready:false},
+  {id:"s6", n:6, title:"Analyse complète d'une unité de vente", theme:"Évaluation finale et transfert professionnel", date:"Mardi 23 février 2027 · 13 h 30 – 17 h", d1:"mar. 23 févr.", h1:"13 h 30 – 17 h", crit:"C.18 · critères 1 à 3", ready:false, eval:"Évaluation finale"}
 ];
 function homeMode(){ return !TEACHER_MODE && state.view==="home" && state.current!=="formateur" && (state.access || (ONLINE && !state.offline)) && !needJoin(); }
 function answeredItem(a,id){
@@ -1261,43 +1286,52 @@ function renderHome(){
   const total = ACTIVITIES.length, done = ACTIVITIES.filter(a=>state.done[a.id]).length;
   const na = nextAction(), seqDone = done===total ? 1 : 0;
   const evals = ACTIVITIES.filter(a=>a.mode==="eval");
-  const mini = ACTIVITIES.map(a=>{ const st = state.done[a.id] ? "done" : !state.unlocked.includes(a.id) ? "" : (na.go===a.id ? "cur" : "open"); return `<i class="${st}" title="${esc(a.title)}"></i>`; }).join("");
-  const s1 = SEQUENCES[0];
+  const mini = ACTIVITIES.map((a,k)=>{ const st = state.done[a.id] ? "done" : !state.unlocked.includes(a.id) ? "" : (na.go===a.id ? "cur" : "open"); return `<i class="${st}" title="Étape ${k+1} · ${esc(a.title)}"></i>`; }).join("");
+  const s1 = SEQUENCES[0], pct = Math.round(done/total*100);
+  const btn = na.req ? `<button data-req="${na.req}">${esc(na.btn)}</button>` : `<button data-enter="${na.go}">${esc(na.btn)} →</button>`;
   return `<div class="homepage">
-    <div class="kicker">Mon parcours · Module M2.4 · Analyser les résultats d'activité</div>
-    <h2 class="hello">${name?`Bonjour ${esc(name.split(" ")[0])}`:"Bonjour"}</h2>
     ${discovery()?`<div class="consigne"><b>Séance de découverte.</b> Toutes les étapes et les 5 sujets sont ouverts, et le cours reste consultable pendant les évaluations. Les réponses ne sont pas fournies : à vous de jouer.</div>`:""}
-    <p class="mini">21 heures, 6 séances, compétence C.18 du bloc 2. Évaluation intermédiaire le 29 janvier, évaluation finale le 23 février.</p>
-    <div class="hstats">
-      <div class="hstat"><span class="kicker">Séances terminées</span><b>${seqDone} / ${SEQUENCES.length}</b></div>
-      <div class="hstat"><span class="kicker">Étapes de la séance 1</span><b>${done} / ${total}</b></div>
-      <div class="hstat"><span class="kicker">Score d'entraînement</span><b>${totalScore()} pts</b></div>
-      <div class="hstat"><span class="kicker">Sujet</span><b class="sm">${state.sujet?esc(sujetLabel(state.sujet)):"à choisir"}</b></div>
-    </div>
-    <div class="hnext"><div><div class="kicker">À faire maintenant</div><div class="hnt">${esc(na.t)}</div><div class="hnd">${esc(na.d)}</div></div>
-      <div class="hnb">${na.req?`<button data-req="${na.req}">${esc(na.btn)}</button>`:`<button data-enter="${na.go}">${esc(na.btn)} →</button>`}</div></div>
-    <h3 class="hsec">Mes séances</h3>
-    <div class="seqgrid">
-      <div class="seqcard live">
+    <section class="hhero">
+      <div class="hhi">
+        <h2 class="hello">${name?`Bonjour ${esc(name.split(" ")[0])}`:"Bonjour"}</h2>
+        <p class="hsub">Module M2.4 · 21 heures en 6 séances · compétence C.18 du bloc 2</p>
+      </div>
+      <div class="hstats">
+        <div class="hstat"><span>Séances</span><b>${seqDone}<small> / ${SEQUENCES.length}</small></b></div>
+        <div class="hstat"><span>Étapes</span><b>${done}<small> / ${total}</small></b></div>
+        <div class="hstat"><span>Score</span><b>${totalScore()}<small> pts</small></b></div>
+        <div class="hstat"><span>Sujet</span><b>${state.sujet?state.sujet:"–"}</b><em>${state.sujet?esc(COMPLEXITE[state.sujet]):"à choisir"}</em></div>
+      </div>
+    </section>
+    <div class="hnext"><div class="hnl"><div class="kicker">À faire maintenant</div><div class="hnt">${esc(na.t)}</div><div class="hnd">${esc(na.d)}</div></div><div class="hnb">${btn}</div></div>
+
+    <h3 class="hsec">Séance en cours</h3>
+    <article class="seqlive">
+      <div class="slmain">
         <div class="kicker">Séance ${s1.n} · ${esc(s1.date)}</div>
         <div class="seqt">${esc(s1.title)}</div>
-        <div class="mini">${esc(s1.theme)} · ${esc(s1.crit)}</div>
-        <div class="ministeps">${mini}</div>
-        <div class="mini">${done} étape${done>1?"s":""} terminée${done>1?"s":""} sur ${total}${state.sujet?` · ${esc(V.nom)}`:""}</div>
-        <ul class="evals">${evals.map(a=>`<li><span>${esc(a.title)}</span><b>${esc(evalStatus(a))}</b></li>`).join("")}</ul>
+        <p class="mini">${esc(s1.theme)} · ${esc(s1.crit)}${state.sujet?` · ${esc(V.nom)}`:""}</p>
+        <div class="slprog"><div class="ministeps">${mini}</div><span>${pct} %</span></div>
+        <p class="mini">${done} étape${done>1?"s":""} terminée${done>1?"s":""} sur ${total}</p>
         <div class="seqbtns"><button data-enter="${na.go==="bilan"?"a1":na.go}">${done?"Reprendre":"Commencer"}</button><button class="ghost" data-enter="bilan">Mon livrable</button></div>
       </div>
-      ${SEQUENCES.slice(1).map(s=>`<div class="seqcard soon">
-        <div class="kicker">Séance ${s.n} · ${esc(s.date)}</div>
-        <div class="seqt">${esc(s.title)}</div>
-        <div class="mini">${esc(s.theme)} · ${esc(s.crit)}</div>
-        ${s.eval?`<div class="evtag">${esc(s.eval)}</div>`:""}
-        <div class="mini">${LOCK} À venir : le dossier s'ouvrira le jour de la séance.</div>
-      </div>`).join("")}
-    </div>
+      <aside class="slside">
+        <div class="kicker">Évaluations</div>
+        <ul class="evals">${evals.map(a=>`<li><span>${esc(a.title)}</span><b>${esc(evalStatus(a))}</b></li>`).join("")}</ul>
+      </aside>
+    </article>
+
+    <h3 class="hsec">Prochaines séances</h3>
+    <ol class="seqlist">
+      ${SEQUENCES.slice(1).map(s=>`<li>
+        <span class="sqn">${s.n}</span>
+        <span class="sqd"><b>${esc(s.d1)}</b><small>${esc(s.h1)}</small></span>
+        <span class="sqt"><b>${esc(s.title)}</b><small>${esc(s.theme)} · ${esc(s.crit)}</small></span>
+        <span class="sqe">${s.eval?`<span class="evtag">${esc(s.eval)}</span>`:""}<span class="sqlock">${LOCK} à venir</span></span>
+      </li>`).join("")}
+    </ol>
   </div>`;
 }
-
 function renderHeader(){
   setTimeout(()=>{ if(typeof setHH==="function") setHH(); }, 0);
   $("#hudScore").textContent = totalScore();
@@ -1825,7 +1859,7 @@ function renderTeacher(){
   </div>`;
 }
 function render(){ rebuild(); if(!TEACHER_MODE && state.view===undefined) state.view = "home";
-  if(homeMode()){ renderHeader(); $("#nav").innerHTML=""; actionBar(null); $("#main").innerHTML = renderHome(); renderWatermark(); if(drawerOpen) closeDrawer(); return; }
+  if(homeMode()){ document.body.classList.remove("gateonly"); document.title = "Mon parcours – M2.4"; renderHeader(); $("#nav").innerHTML=""; actionBar(null); $("#main").innerHTML = renderHome(); renderWatermark(); if(drawerOpen) closeDrawer(); return; }
   renderHeader(); renderNav(); renderMain();
   { const gate = !TEACHER_MODE && !!document.querySelector('#main .gate'); document.body.classList.toggle('gateonly', gate); document.title = gate ? 'Connexion' : 'Mission Clôture de décembre – M2.4'; } renderWatermark(); markStart(); if(!drawerOpen && !TEACHER_MODE && state.sujet && canPin() && pinPref()) drawerOpen = true; if(drawerOpen) renderDrawer(); scrollNavIntoView(); }
 
