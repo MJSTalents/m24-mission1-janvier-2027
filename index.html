@@ -1911,7 +1911,7 @@ function renderPresence(){
       <div class="pchips"><span class="pc on"><span class="pdot on"></span>${cnt("on")} à l'écran</span><span class="pc away"><span class="pdot away"></span>${cnt("away")} hors écran</span><span class="pc off"><span class="pdot off"></span>${cnt("off")} déconnecté${cnt("off")>1?"s":""}</span></div></div>
     <div class="ptable-wrap"><table class="ptable"><tr><th>Étudiant</th><th>État</th><th>Sorties d'écran</th><th>Temps hors écran</th><th>Plus longue sortie</th><th>Dernière déconnexion</th><th></th></tr>
     ${rows.map(({p,i,x})=>`<tr class="ps-${x.status}">
-      <td>${who(p,i)}</td>
+      <td><b>${esc(p.name)}</b></td>
       <td><span class="pdot ${x.status}"></span><b>${lab[x.status]}</b>${x.since?`<span class="mini"> depuis ${x.status==="on"?hhmm(x.since):dur((now-x.since)/1000)}</span>`:""}</td>
       <td>${x.n||"–"}</td><td>${x.n?dur(x.total):"–"}</td><td>${x.n?dur(x.longest):"–"}</td>
       <td>${x.lastFin?hhmm(x.lastFin):"–"}</td>
@@ -2303,7 +2303,7 @@ const GENERIC = {
 };
 const LEVELS = ["Maîtrise insuffisante","Maîtrise partielle","Maîtrise satisfaisante","Très bonne maîtrise"];
 const CTX = {}; function ctx(n){ return CTX[n] || (CTX[n] = makeCtx(n)); }
-const T = {peek:{}, code:null, secret:null, st:null, parts:[], view:"a2", anon:true, proj:false, msgIdx:0, showKey:false, err:"", timer:null, busy:false};
+const T = {peek:{}, code:null, secret:null, st:null, parts:[], view:"a2", anon:false, proj:false, msgIdx:0, showKey:false, err:"", timer:null, busy:false};
 
 function bootTeacher(){
   if(ONLINE) loadSessions().then(()=>{ const dl=document.getElementById("tSessList"); if(dl) dl.innerHTML=(SESS.list||[]).map(c=>`<option value="${esc(c)}">`).join(""); });
@@ -2682,7 +2682,7 @@ document.addEventListener("click", e=>{
       rpc("m24_purge",{p_code:T.code,p_secret:T.secret}).then(async r=>{
         // remise à zéro complète : seul le Briefing reste ouvert, aucune correction affichée
         try{ T.st = await rpc("m24_set_session",{p_code:T.code,p_secret:T.secret,p_unlocked:DEFAULT_OPEN,p_revealed:[]}); }catch(e){}
-        Object.assign(T, {parts:[], peek:{}, view:"a2", msgIdx:0, showKey:false, proj:false, anon:true});
+        Object.assign(T, {parts:[], peek:{}, view:"a2", msgIdx:0, showKey:false, proj:false, anon:false});
         toast(`Remise à zéro : ${r.deleted} participant(s) et leurs réponses effacés, toutes les étapes refermées.`);
         await refresh(); window.scrollTo(0,0);
       }).catch(err=>toast(err.message));
