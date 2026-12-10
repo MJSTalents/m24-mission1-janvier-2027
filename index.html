@@ -1256,6 +1256,7 @@ function renderHome(){
   return `<div class="homepage">
     <div class="kicker">Mon parcours · Module M2.4 · Analyser les résultats d'activité</div>
     <h2 class="hello">${name?`Bonjour ${esc(name.split(" ")[0])}`:"Bonjour"}</h2>
+    ${discovery()?`<div class="consigne"><b>Séance de découverte.</b> Toutes les étapes et les 5 sujets sont ouverts, et le cours reste consultable pendant les évaluations. Les réponses ne sont pas fournies : à vous de jouer.</div>`:""}
     <p class="mini">21 heures, 6 séances, compétence C.18 du bloc 2. Évaluation intermédiaire le 29 janvier, évaluation finale le 23 février.</p>
     <div class="hstats">
       <div class="hstat"><span class="kicker">Séances terminées</span><b>${seqDone} / ${SEQUENCES.length}</b></div>
@@ -1938,8 +1939,9 @@ function pinPref(){ return state.pinned !== false; }
 /* =========================================================
    Cours : fiches débloquées au fil du parcours, fermées pendant une évaluation
    ========================================================= */
+function discovery(){ return !!(state.online && /^DECOUVERTE/i.test(state.online.code||"")); }
 function evalLive(){
-  if(TEACHER_MODE || !ACTIVITIES) return null;
+  if(TEACHER_MODE || !ACTIVITIES || discovery()) return null;
   return ACTIVITIES.find(a=>a.mode==="eval" && state.unlocked.includes(a.id) && !state.checked[a.id] && !(state.evalRevealed||{})[a.id]) || null;
 }
 function apportBody(id){ const a = act(id); if(!a) return ""; return a.intro.replace(/<div class="consigne">[\s\S]*?<\/div>/,"").replace(`<h3>${a.title}</h3>`,""); }
