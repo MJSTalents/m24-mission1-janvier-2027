@@ -415,6 +415,14 @@ body.gateonly .layout{max-width:420px!important;margin:0 auto!important;padding-
 .gatebox button{margin-top:6px}
 .coursLocked{padding:14px 16px;border:1px dashed #d8d2c6;color:#8a8276;background:#faf8f4}
 .rtitle b{margin-right:6px}
+.phead{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}.phead h2{margin:0}
+.pchips{display:flex;gap:8px;flex-wrap:wrap}.pc{font-size:13px;padding:6px 12px;border:1px solid var(--line);background:#fff}
+.pc.on{color:#2f6b3f;border-color:#bcd5c2}.pc.away{color:#9a5b12;border-color:#e6caa1;background:#fdf6ec}.pc.off{color:#777}
+.ptable-wrap{overflow-x:auto;margin-top:14px}.ptable{width:100%;border-collapse:collapse;font-size:14px}.ptable th{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2);text-align:left;font-weight:500;padding:8px 10px;border-bottom:1px solid var(--line)}
+.ptable td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle;white-space:nowrap}
+.ptable tr.ps-away td{background:#fdf6ec}.ptable tr.ps-off td{color:#888}
+.pdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;vertical-align:middle}.pdot.on{background:#3f8a52}.pdot.away{background:#d08a2c}.pdot.off{background:#bbb}
+.pdetail td{background:#fcfbf8;white-space:normal}.ptl{list-style:none;margin:0;padding:4px 0;font-size:13px;max-height:260px;overflow:auto}.ptl li{padding:4px 0;border-bottom:1px dashed var(--line)}.ptl li span{display:inline-block;width:72px;color:var(--ink-2)}
 .openall{display:flex;flex-direction:column;gap:8px}.openall button{width:100%;height:auto;min-height:40px;padding:10px 12px;line-height:1.35;white-space:normal;letter-spacing:.08em}.rbtn button{white-space:nowrap;padding:0 12px;letter-spacing:.06em;max-width:100%}
 .roadmap .rside{flex:1 1 280px;display:flex;flex-direction:column;gap:14px}
 .roadmap .rside .card{margin:0}
@@ -1531,7 +1539,7 @@ async function doJoin(){
   $("#btnJoin").disabled = true; msg.textContent="Connexion…"; msg.style.color="";
   try{
     const st = await rpc("m24_save", {p_id:online.id, p_token:online.token, p_code:code, p_name:displayName(), p_sujet:state.sujet, p_data:payload(), p_join:join});
-    state.online = online; state.view = "home"; NET.ok = true; if(!hasWork()) state.unlocked = ["a1"]; save(); applyRemote(st, true); startPolling(); render();
+    state.online = online; state.view = "home"; NET.ok = true; if(!hasWork()) state.unlocked = ["a1"]; save(); presLog("debut"); applyRemote(st, true); startPolling(); syncNow(); render();
     toast(`Bienvenue ${displayName()} !`);
   }catch(e){
     $("#btnJoin").disabled = false; msg.textContent = e.message; msg.style.color="var(--ko)";
@@ -1649,7 +1657,7 @@ const NET = {ok:true};
 let syncTimer=null, pollTimer=null, syncFailed=false;
 function payload(){
   const scores = {}; (ACTIVITIES||[]).forEach(a=>{ scores[a.id]=activityScore(a); });
-  return {ans:state.ans, checked:state.checked, done:state.done, revealed:state.revealed, hints:state.hints, scores, total:totalScore(), current:state.current, integ:state.integ||{}, req:state.req||null, earned:state.earned||[]};
+  return {ans:state.ans, checked:state.checked, done:state.done, revealed:state.revealed, hints:state.hints, scores, total:totalScore(), current:state.current, integ:state.integ||{}, req:state.req||null, earned:state.earned||[], presence:state.presence||{log:[]}, vis:(document.hidden?"hors":"ecran"), now:Date.now()};
 }
 function scheduleSync(){ if(!state.online || TEACHER_MODE) return; clearTimeout(syncTimer); syncTimer=setTimeout(syncNow, 1200); }
 async function syncNow(){
@@ -1669,6 +1677,30 @@ async function poll(){
     setNet(true); if(syncFailed) syncNow(); applyRemote(st);
   }catch(e){ setNet(false); }
 }
+/* ---------- Présence : à l'écran, hors écran, déconnexion (vue formateur) ---------- */
+function presLog(k){
+  if(TEACHER_MODE || !state.online) return;
+  const P = state.presence = state.presence || {log:[]};
+  const last = P.log[P.log.length-1];
+  if(last && last.k===k && k!=="debut") return;
+  P.log.push({k, at:Date.now()}); if(P.log.length>240) P.log.splice(0, P.log.length-240);
+  save();
+}
+function beaconSave(){
+  if(!state.online || !SUPABASE_URL) return;
+  try{
+    const h = {"Content-Type":"application/json", "apikey":SUPABASE_KEY};
+    if(SUPABASE_KEY.startsWith("eyJ")) h["Authorization"] = "Bearer "+SUPABASE_KEY;
+    const args = {p_id:state.online.id, p_token:state.online.token, p_code:state.online.code, p_name:displayName(), p_sujet:state.sujet, p_data:payload()};
+    if(!rpc.legacy) args.p_join = state.online.join||null;
+    fetch(SUPABASE_URL.replace(/\/$/,"")+"/rest/v1/rpc/m24_save", {method:"POST", headers:h, body:JSON.stringify(args), keepalive:true}).catch(()=>{});
+  }catch(e){}
+}
+let presTimer = null;
+document.addEventListener("visibilitychange", ()=>{ if(TEACHER_MODE || !state.online) return; presLog(document.hidden ? "hors" : "retour"); clearTimeout(presTimer);
+  if(document.hidden) presTimer = setTimeout(beaconSave, 400); else syncNow(); });
+window.addEventListener("pagehide", ()=>{ if(TEACHER_MODE || !state.online) return; clearTimeout(presTimer); presLog("fin"); beaconSave(); });
+setInterval(()=>{ if(!TEACHER_MODE && state.online) syncNow(); }, 25000);
 function startPolling(){ if(pollTimer) clearInterval(pollTimer); pollTimer=setInterval(poll, 4000); }
 function setNet(ok){ if(NET.ok!==ok){ NET.ok=ok; renderHeader(); } }
 function applyReveal(id){
@@ -1838,6 +1870,56 @@ function renderBilan(){
     <p><b>${state.ans.t5!==undefined?esc(lv.options[state.ans.t5]):"Non renseigné"}</b><br>${esc(state.ans.t6||"")}</p>
     ${legalLine()}
     </div>`;
+}
+/* ---------- Présence vue formateur ---------- */
+function dur(sec){ sec = Math.max(0, Math.round(sec)); if(sec < 60) return sec+" s"; const m = Math.floor(sec/60), s = sec%60; if(m < 60) return m+" min"+(s?" "+String(s).padStart(2,"0")+" s":""); const h = Math.floor(m/60); return h+" h "+String(m%60).padStart(2,"0"); }
+function hhmm(ms){ return new Date(ms).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}); }
+function hhmmss(ms){ return new Date(ms).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit",second:"2-digit"}); }
+function presenceOf(p){
+  const d = p.data||{}, log = ((d.presence||{}).log)||[], now = Date.now();
+  const skew = d.now ? (now - p.seen*1000 - d.now) : 0, tt = ms => ms + skew;
+  const outs = []; let hors = null; const events = [];
+  log.forEach(e=>{
+    if(e.k==="debut"){ if(hors!==null){ outs.push({from:hors, to:e.at, end:true}); hors = null; } events.push({at:tt(e.at), txt:"Connexion à la page"}); }
+    else if(e.k==="hors"){ if(hors===null) hors = e.at; events.push({at:tt(e.at), txt:"Quitte l'écran"}); }
+    else if(e.k==="retour"){ if(hors!==null){ outs.push({from:hors, to:e.at}); events.push({at:tt(e.at), txt:`Revient à l'écran, après ${dur((e.at-hors)/1000)} hors écran`}); hors = null; } }
+    else if(e.k==="fin"){ if(hors!==null){ outs.push({from:hors, to:e.at, end:true}); hors = null; } events.push({at:tt(e.at), txt:"Se déconnecte (page fermée)"}); }
+  });
+  const last = log[log.length-1];
+  let status, since;
+  const quiet = p.seen > (d.vis==="hors" ? 150 : 75);
+  if((last && last.k==="fin") || quiet){
+    status = "off"; since = last && last.k==="fin" ? tt(last.at) : now - p.seen*1000;
+    if(quiet && !(last && last.k==="fin")) events.push({at:since, txt:"Plus de nouvelles de la page (connexion perdue ou appareil en veille)"});
+  } else if(d.vis==="hors" || hors!==null){ status = "away"; since = tt(hors!==null ? hors : (last ? last.at : now)); }
+  else { status = "on"; const lastIn = [...log].reverse().find(e=>e.k==="debut"||e.k==="retour"); since = lastIn ? tt(lastIn.at) : null; }
+  const secs = outs.map(o=>(o.to-o.from)/1000).filter(s=>s>=2);
+  if(status==="away") secs.push((now-since)/1000);
+  const fins = log.filter(e=>e.k==="fin");
+  return {status, since, n:secs.length, total:secs.reduce((a,b)=>a+b,0), longest:secs.length?Math.max(...secs):0,
+          lastFin: fins.length ? tt(fins[fins.length-1].at) : (status==="off" ? since : null), events, first: log.length ? tt(log[0].at) : null};
+}
+function renderPresence(){
+  if(T.proj || !T.parts.length) return "";
+  const now = Date.now(), rows = T.parts.map((p,i)=>({p,i,x:presenceOf(p)}));
+  const order = {away:0, off:1, on:2};
+  rows.sort((a,b)=> order[a.x.status]-order[b.x.status] || a.i-b.i);
+  const cnt = k => rows.filter(r=>r.x.status===k).length;
+  const lab = {on:"À l'écran", away:"Hors écran", off:"Déconnecté"};
+  return `<div class="card presence"><div class="kicker">Présence en direct · ne pas projeter</div>
+    <div class="phead"><h2>Étudiants inscrits (${T.parts.length})</h2>
+      <div class="pchips"><span class="pc on"><span class="pdot on"></span>${cnt("on")} à l'écran</span><span class="pc away"><span class="pdot away"></span>${cnt("away")} hors écran</span><span class="pc off"><span class="pdot off"></span>${cnt("off")} déconnecté${cnt("off")>1?"s":""}</span></div></div>
+    <div class="ptable-wrap"><table class="ptable"><tr><th>Étudiant</th><th>État</th><th>Sorties d'écran</th><th>Temps hors écran</th><th>Plus longue sortie</th><th>Dernière déconnexion</th><th></th></tr>
+    ${rows.map(({p,i,x})=>`<tr class="ps-${x.status}">
+      <td>${who(p,i)}</td>
+      <td><span class="pdot ${x.status}"></span><b>${lab[x.status]}</b>${x.since?`<span class="mini"> depuis ${x.status==="on"?hhmm(x.since):dur((now-x.since)/1000)}</span>`:""}</td>
+      <td>${x.n||"–"}</td><td>${x.n?dur(x.total):"–"}</td><td>${x.n?dur(x.longest):"–"}</td>
+      <td>${x.lastFin?hhmm(x.lastFin):"–"}</td>
+      <td><button class="linkbtn" data-pres="${p.id}">${T.presOpen===p.id?"Masquer":"Détail"}</button></td></tr>
+      ${T.presOpen===p.id?`<tr class="pdetail"><td colspan="7">${x.events.length?`<ol class="ptl">${x.events.slice().reverse().map(e=>`<li><span>${hhmmss(e.at)}</span>${esc(e.txt)}</li>`).join("")}</ol>`:'<span class="mini">Aucun événement enregistré pour l\'instant.</span>'}</td></tr>`:""}`).join("")}
+    </table></div>
+    <p class="mini">« Hors écran » : la page n'est plus visible (autre onglet, autre application, écran verrouillé). « Déconnecté » : page fermée, ou plus aucune nouvelle depuis plus d'une minute. Les heures viennent de l'appareil de l'étudiant, recalées sur l'heure du serveur.</p>
+  </div>`;
 }
 function renderTeacher(){
   const rows = VARIANTS.map(v=>{const c=compute(v);return `<tr><td><b>${v.n}</b></td><td>${esc(v.nom)}<br><span class="mini">${esc(v.ville)}</span></td><td class="r">${eur(c.theoCA)}</td><td class="r">${eur(c.magHT)}<br>${eur(c.webHT)}</td><td class="r"><b>${eur(c.ventes)}</b></td><td class="r">${sgnP(c.pN1)} %</td><td class="r">${sgnP(c.pBud)} %</td><td>${c.prime?"Oui":"Non"}</td><td class="r">${eur(c.marge)}<br>${c.tm.toLocaleString("fr-FR",{minimumFractionDigits:1})} %</td><td class="r"><b>${eur(c.re)}</b></td><td class="r">${eur(c.tHT)} / ${eur(c.tMarge)} / ${eur(c.tRe)}</td></tr>`}).join("");
@@ -2343,7 +2425,7 @@ function renderT(){
       <div class="mini">${esc(studentUrl())}</div>
       ${T.join?"":'<div class="mini no-proj">Code d\'entrée et liste des séances : disponibles après la mise à jour de la base (script maj-code-entree.sql).</div>'}
       <div class="no-proj joinbtns" ${T.join?"":'style="display:none"'}><button class="linkbtn" data-t="newjoin">Générer un nouveau code</button> · <button class="linkbtn" data-t="setjoin">Choisir le code</button></div></div>
-    <div class="tstats"><div><b>${T.parts.length}</b><span class="kicker">inscrits</span></div><div><b>${live}</b><span class="kicker">en ligne</span></div></div>
+    <div class="tstats"><div><b>${T.parts.length}</b><span class="kicker">inscrits</span></div><div><b>${T.parts.filter(p=>presenceOf(p).status!=="off").length}</b><span class="kicker">connectés</span></div></div>
     <div class="tbtns no-proj-hide">
       <button class="ghost small" data-t="anon">${T.anon?"Afficher les prénoms":"Masquer les prénoms"}</button>
       <button class="ghost small" data-t="proj">${T.proj?"Quitter la projection":"Mode projection"}</button>
@@ -2351,6 +2433,7 @@ function renderT(){
   </div>`;
   if(T.err) h += `<p class="fb ko">${esc(T.err)}</p>`;
   h += renderRequests();
+  h += renderPresence();
 
   // Feuille de route minutée
   h += renderRoadmap();
@@ -2373,7 +2456,7 @@ function renderT(){
       <td class="r">${tr} / ${trainMax}</td>
       ${evalActs.map(a=>`<td class="r">${ck[a.id]?`<b>${sc[a.id]||0}</b> / ${activityMax(a)}`:'<span class="mini">non validée</span>'}</td>`).join("")}
       ${T.anon?"":`<td>${iaCell(p)}</td>`}
-      <td class="mini">${p.seen<20?"en ligne":(p.seen<120?p.seen+" s":Math.round(p.seen/60)+" min")}</td>
+      <td class="mini">${({on:"à l'écran",away:"hors écran",off:"déconnecté"})[presenceOf(p).status]}</td>
       <td><button class="linkbtn" data-kick="${p.id}">Retirer</button></td></tr>`; }).join("")}
     </table></div></div>`;
   }
@@ -2573,6 +2656,7 @@ document.addEventListener("click", e=>{
   const t = e.target.closest("button"); if(!t) return;
   const d = t.dataset;
   if(t.id==="btnTLogin"){ teacherLogin(); return; }
+  if(d.pres){ T.presOpen = T.presOpen===d.pres ? null : d.pres; renderT(); return; }
   if(d.openblock){ openBlock(d.openblock); return; }
   if(d.open){ toggleOpen(d.open); return; }
   if(d.rev){ toggleReveal(d.rev); return; }
@@ -2626,7 +2710,7 @@ setHH(); window.addEventListener("resize", setHH);
 function fitPlaceholder(){ const i=$("#codeInput"); if(i) i.placeholder = window.innerWidth<600 ? "Code" : "Code activité"; }
 fitPlaceholder(); window.addEventListener("resize", fitPlaceholder);
 if(TEACHER_MODE){ bootTeacher(); }
-else { render(); if(pinPref() && canPin() && state.sujet && !homeMode()){ openDrawer(); } if(state.online){ startPolling(); poll(); } }
+else { render(); if(pinPref() && canPin() && state.sujet && !homeMode()){ openDrawer(); } if(state.online){ presLog("debut"); startPolling(); poll(); syncNow(); } }
 </script>
 
 </body>
