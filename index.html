@@ -354,6 +354,7 @@ body.pinned .abin .nt,body.pinned .abin .pt,body.pinned .abin .dossier span{disp
 /* Feuille de route formateur */
 .roadmap{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start;margin-bottom:24px}
 .roadmap .rmain{flex:999 1 760px;min-width:0}
+.lex dt{font-weight:600;margin-top:12px}.lex dd{margin:2px 0 0 0;color:#444}
 .coursLocked{padding:14px 16px;border:1px dashed #d8d2c6;color:#8a8276;background:#faf8f4}
 .rtitle b{margin-right:6px}.rbtn button{white-space:nowrap;padding:0 12px;letter-spacing:.06em;max-width:100%}
 .roadmap .rside{flex:1 1 280px;display:flex;flex-direction:column;gap:14px}
@@ -583,7 +584,7 @@ function shuffleQcm(it, n){ const idx = shuffled(it.options.map((_,i)=>i), seedO
 const SUBJ_LV = {
   1:{},
   2:{rabais:240},
-  3:{rabais:180, caution:{lib:"consignes de bouteilles", ttc:360}, pro:{lib:"factures aux restaurateurs (CHR)", ht:4250}},
+  3:{rabais:180, caution:{lib:"consignes de bouteilles", ttc:360}, pro:{lib:"factures aux cafés, hôtels et restaurants (CHR)", ht:4250}},
   4:{rabais:120, caution:{lib:"cautions pour la location de jeux", ttc:240}, pro:{lib:"factures aux écoles et centres de loisirs", ht:2850},
      depot:{lib:"jeux d'occasion en dépôt-vente", ttc:1800, taux:0.30}, mkt:{lib:"place de marché en ligne", brut:2400, taux:0.15}, rfa:1200, demarque:1400},
   5:{rabais:300, caution:{lib:"cautions pour la location de matériel", ttc:480}, pro:{lib:"factures aux clubs et associations", ht:3950},
@@ -884,7 +885,7 @@ function buildActivities(v,c){
   },
   {
     id:"a2", code:"ENQUETE24", mode:"train", title:"Enquête en caisse", when:"13h55 · seul, entraide en équipe", needsSujet:true,
-    intro:`<div class="consigne">Le chiffre de ${esc(v.alt)} est faux. Pour chaque constat, ouvrez la pièce indiquée entre crochets dans <b>Le dossier</b>, puis dites s'il s'agit d'une anomalie. Si c'est le cas, choisissez le réflexe du contrôleur qui permet de la repérer. Certains constats sont des pièges. Un indice coûte 1 point. Vos voisins travaillent sur un autre magasin : comparez vos méthodes, pas vos chiffres.</div>`,
+    intro:`<div class="consigne">Le chiffre de ${esc(v.alt)} est faux. Pour chaque constat, ouvrez la pièce indiquée entre crochets dans <b>Le dossier</b>, puis dites s'il s'agit d'une anomalie. Si c'est le cas, choisissez le réflexe du contrôleur qui permet de la repérer. Certains constats sont des pièges. Un indice coûte 1 point.<br><span class="mini">Les réflexes : <b>Période</b> (date hors du mois analysé) · <b>Périmètre</b> (n'appartient pas au magasin) · <b>Doublon</b> (compté deux fois) · <b>Donnée manquante</b> (un jour, une facture absents) · <b>HT / TTC</b> (montants de nature différente additionnés) · <b>Nature</b> (pas une vente, ou pas une vente de marchandises) · <b>Rapprochement</b> (une autre source contredit le chiffre). Les mots du métier sont expliqués dans <b>Le dossier › Cours › Lexique</b>.</span> Vos voisins travaillent sur un autre magasin : comparez vos méthodes, pas vos chiffres.</div>`,
     type:"anomalies"
   },
   {
@@ -954,7 +955,7 @@ function buildActivities(v,c){
     <table><tr><th>Marche</th><th>Calcul</th></tr>
     <tr><td>Ventes de marchandises HT (707)</td><td>magasin + web, nettes des retours</td></tr>
     <tr><td>− Coût d'achat des marchandises vendues</td><td>achats + frais de transport sur achats − remises obtenues + stock de début − stock de fin</td></tr>
-    <tr><td><b>= Marge commerciale</b></td><td></td></tr>
+    <tr><td><b>= Marge commerciale</b> (ou marge brute)</td><td></td></tr>
     <tr><td>+ Production vendue (706, 7085)</td><td>frais de port facturés, commissions</td></tr>
     <tr><td>− Charges externes, impôts et taxes, personnel, dotations</td><td></td></tr>
     <tr><td><b>= Résultat d'exploitation</b></td><td></td></tr></table>
@@ -979,7 +980,7 @@ function buildActivities(v,c){
       {id:"e10", type:"num", label:`Coût d'achat des marchandises achetées : achats + frais de transport sur achats − remises obtenues${c.rfa?" (y compris la remise de fin d'année)":""}${c.aar?" − avoir à recevoir":""}`, expected:c.coutAchats, tol:1, unit:"€ HT", hint:"Les frais de transport sur achats s'ajoutent, les remises obtenues se retranchent.", expl:`${fmt(p.achats)} + ${fmt(c.fa)} − ${fmt(c.rr)}${c.rfa?" − "+fmt(c.rfa):""}${c.aar?" − "+fmt(c.aar):""} = ${eur(c.coutAchats)}.`},
       {id:"e4", type:"num", label:c.demarque?"Variation du stock de marchandises : stock de début − stock de fin, d'après l'inventaire physique":"Variation du stock de marchandises : stock de début − stock de fin", expected:c.varStock, tol:1, unit:"€", hint:c.demarque?"Le stock de fin est celui de l'inventaire physique (pièce P8).":`${fmt(p.si)} − ${fmt(p.sf)}`, expl:`${fmt(p.si)} − ${fmt(c.sfPhys)} = ${eur(c.varStock)}.`},
       {id:"e5", type:"num", label:"Coût d'achat des marchandises vendues", expected:c.camv, tol:1, unit:"€ HT", hint:"Coût d'achat des marchandises achetées + variation du stock", expl:`${fmt(c.coutAchats)} + ${fmt(c.varStock)} = ${eur(c.camv)}.`},
-      {id:"e6", type:"num", label:"Marge commerciale", expected:c.marge, tol:1, unit:"€ HT", expl:`${fmt(c.ventes)} − ${fmt(c.camv)} = ${eur(c.marge)}.`},
+      {id:"e6", type:"num", label:"Marge commerciale (ou marge brute)", expected:c.marge, tol:1, unit:"€ HT", expl:`${fmt(c.ventes)} − ${fmt(c.camv)} = ${eur(c.marge)}.`},
       {id:"e7", type:"num", label:"Autres achats et charges externes (total)", expected:c.ext, tol:1, unit:"€ HT", hint:"Loyer + énergie + publicité + transporteur + commissions + autres"+(c.mktComHT?" + commission de la plateforme":"")+(c.cap?" + charge à rattacher":""), expl:`${p.ext.map(e=>fmt(e[1])).join(" + ")}${c.mktComHT?" + "+fmt(c.mktComHT)+" (commission de la plateforme)":""}${c.cap?" + "+fmt(c.cap)+" (charge à payer)":""} = ${eur(c.ext)}.`},
       ...(lvl>=5?[{id:"e11", type:"num", label:"Dotation aux dépréciations du stock (pièce P8)", expected:c.depr, tol:1, unit:"€ HT", hint:"Coût en stock − valeur de réalisation", expl:`${fmt(LV.depr.cout)} − ${fmt(LV.depr.vr)} = ${eur(c.depr)}, qui s'ajoutent aux ${eur(p.dot)} de dotations aux amortissements.`}]:[]),
       {id:"e8", type:"num", label:"Résultat d'exploitation", expected:c.re, tol:1, unit:"€ HT", hint:"Marge + production vendue − charges externes − impôts − personnel − dotations", expl:`${fmt(c.marge)} + ${fmt(c.pv)} − ${fmt(c.ext)} − ${fmt(p.impots)} − ${fmt(p.perso)} − ${fmt(c.dot)} = ${eur(c.re)}.`},
@@ -994,7 +995,7 @@ function buildActivities(v,c){
       {id:"r1", type:"num", label:"Écart des ventes par rapport à décembre 2025, en euros", expected:c.ecN1, tol:1, unit:"€", hint:"Ventes corrigées − ventes de décembre 2025. Attention au signe.", expl:`${fmt(c.ventes)} − ${fmt(v.n1)} = ${sgn(c.ecN1)} €.`},
       {id:"r2", type:"num", label:"Écart des ventes par rapport à décembre 2025, en %", expected:c.pN1, tol:0.1, unit:"%", hint:`Écart ÷ ${fmt(v.n1)} × 100`, expl:`${sgn(c.ecN1)} ÷ ${fmt(v.n1)} = ${P(c.pN1)} %.`},
       {id:"r3", type:"num", label:"Écart des ventes par rapport au budget, en euros", expected:c.ecBud, tol:1, unit:"€", hint:"Ventes corrigées − budget. Attention au signe.", expl:`${fmt(c.ventes)} − ${fmt(v.bud)} = ${sgn(c.ecBud)} €.`},
-      {id:"r4", type:"num", label:"Écart des ventes par rapport au budget, en %", expected:c.pBud, tol:0.1, unit:"%", expl:`${sgn(c.ecBud)} ÷ ${fmt(v.bud)} = ${P(c.pBud)} %.`},
+      {id:"r4", type:"num", label:"Écart des ventes par rapport au budget, en %", expected:c.pBud, tol:0.1, unit:"%", hint:`Écart en euros ÷ ${fmt(v.bud)} × 100`, expl:`${sgn(c.ecBud)} ÷ ${fmt(v.bud)} = ${P(c.pBud)} %.`},
       {id:"r6", type:"qcm", label:"Après correction, la prime d'objectif est-elle due ?", options:["Oui : les ventes corrigées atteignent le budget","Non : les ventes corrigées n'atteignent pas le budget"], answer:c.prime?0:1, expl:c.prime?`Oui : ${eur(c.ventes)} de ventes, c'est au moins le budget de ${eur(v.bud)}. Le chiffre de ${v.alt} était faux, mais la prime reste due : il faut le dire clairement.`:`Non : ${eur(c.ventes)} de ventes, c'est moins que le budget de ${eur(v.bud)}. Il faut prévenir ${first} avant l'annonce de lundi 9 h.`},
       {id:"k1", type:"qcm", label:"Journal des contrôles : quelle pièce prouve le montant des ventes du jeudi 24/12, dont le Z est introuvable ?", options:PIECES, answer:pieceIdx("P4"), expl:`La pièce P4 (remise CB et dépôt d'espèces du 24/12) prouve ${eur(c.miss)} TTC d'encaissements ce jour-là.`},
       {id:"k2", type:"qcm", label:`Journal des contrôles : quelle pièce montre que la commande ${w.dupCmd} a été comptée deux fois ?`, options:PIECES, answer:pieceIdx("P3"), expl:`L'export du site web (pièce P3) présente deux lignes identiques pour la commande ${w.dupCmd}.`},
@@ -1794,10 +1795,100 @@ function evalLive(){
   return ACTIVITIES.find(a=>a.mode==="eval" && state.unlocked.includes(a.id) && !state.checked[a.id] && !(state.evalRevealed||{})[a.id]) || null;
 }
 function apportBody(id){ const a = act(id); if(!a) return ""; return a.intro.replace(/<div class="consigne">[\s\S]*?<\/div>/,"").replace(`<h3>${a.title}</h3>`,""); }
+/* Lexique et formulaire : chaque terme apparaît quand l'étape où on le rencontre est ouverte */
+const LEXIQUE = [
+  {t:"Acompte", d:"Somme versée par le client avant la livraison. Ce n'est pas encore une vente : la vente a lieu à la livraison.", at:"a4"},
+  {t:"Avoir", d:"Document qui annule tout ou partie d'une vente (retour, remboursement, erreur de facturation). Il diminue les ventes.", at:"a1"},
+  {t:"Avoir à recevoir", d:"Avoir qu'un fournisseur doit encore envoyer pour une opération de la période (par exemple un lot défectueux renvoyé). Il diminue les achats de la période.", at:"a2", lv:4},
+  {t:"Budget", d:"Objectif chiffré fixé à l'avance pour une période (ici, les ventes de marchandises HT du mois). On compare le réalisé au budget.", at:"a1"},
+  {t:"Carte cadeau", d:"Bon d'achat prépayé. Sa vente est une avance du client ; la vente de marchandises est comptée le jour où la carte est utilisée.", at:"a2"},
+  {t:"Caution, consigne", d:"Somme encaissée qui sera rendue au client (location de matériel, bouteilles consignées). Ce n'est pas une vente et elle ne supporte pas la TVA.", at:"a4"},
+  {t:"Charge à payer", d:"Charge consommée pendant la période dont la facture arrive plus tard (électricité de décembre facturée en janvier). Elle se rattache à la période de consommation.", at:"a2", lv:4},
+  {t:"Charges de personnel", d:"Salaires et charges sociales (comptes 64 du plan comptable général).", at:"a5"},
+  {t:"Charges externes (autres achats et charges externes)", d:"Achats de services et de fournitures non stockées : loyer, énergie, publicité, transport, commissions… (achats non stockés, comptes 604 à 606 ; services extérieurs, comptes 61 et 62).", at:"a5"},
+  {t:"Chiffre d'affaires (CA)", d:"Montant hors taxes des ventes de l'entreprise sur une période. Il mesure l'activité.", at:"a1"},
+  {t:"Chiffre d'affaires net", d:"Ventes de marchandises + production vendue (biens et services), nettes des rabais, remises et ristournes accordés.", at:"p2"},
+  {t:"Clients CHR", d:"Cafés, hôtels et restaurants : clients professionnels facturés directement, hors caisse.", at:"a2", lv:3, only:3},
+  {t:"Click & collect (retrait en magasin)", d:"Commande passée en ligne et retirée au magasin. Elle appartient au canal web, même si le client paie au retrait.", at:"a1"},
+  {t:"Vente hors caisse (facture à un professionnel)", d:"Vente facturée directement à un client professionnel, sans passer par la caisse. Elle est émise en HT et fait partie des ventes de marchandises.", at:"a2", lv:3},
+  {t:"Compte de résultat", d:"Document comptable qui récapitule les produits et les charges d'une période et en déduit le résultat. En France, il suit le plan comptable général (PCG).", at:"a1"},
+  {t:"Consolidé", d:"Tableau qui additionne plusieurs sources (caisse, site web…) pour donner un total. Il reprend toutes les erreurs de ses sources.", at:"a1"},
+  {t:"Coût d'achat des marchandises vendues", d:"Ce qu'ont coûté les marchandises réellement vendues sur la période : coût d'achat des marchandises achetées + variation du stock. Appelé aussi « coût des marchandises vendues ».", at:"p2"},
+  {t:"Démarque inconnue", d:"Écart entre le stock théorique et le stock réellement compté à l'inventaire (vols, casse, erreurs). Elle augmente le coût des marchandises vendues.", at:"a2", lv:4},
+  {t:"Dépôt-vente", d:"Le magasin vend des articles qui appartiennent à des déposants. Seule sa commission est du chiffre d'affaires, en prestations de services (compte 706).", at:"a2", lv:4},
+  {t:"Dépréciation du stock", d:"Perte de valeur constatée quand un stock se revendrait moins cher que son coût. Elle est enregistrée en dotation aux dépréciations, en exploitation.", at:"a2", lv:4},
+  {t:"Dotations aux amortissements", d:"Charge qui répartit le coût d'un équipement (agencement, caisse, véhicule) sur sa durée d'utilisation (compte 681).", at:"a5"},
+  {t:"Écart", d:"Différence entre un réalisé et une référence (budget, même mois de l'année précédente). Il s'exprime en euros ou en pourcentage de la référence.", at:"a6"},
+  {t:"Encaissement", d:"Argent reçu (espèces, carte bancaire, virement). Encaisser n'est pas vendre : une carte cadeau ou un acompte sont encaissés avant la vente.", at:"a2"},
+  {t:"Export", d:"Extraction de données d'un logiciel (ici, la liste des commandes du site web) dans un tableau.", at:"a1"},
+  {t:"Facture à établir", d:"Vente livrée pendant la période mais facturée plus tard. Elle se rattache à la période de livraison.", at:"a2", lv:4},
+  {t:"Frais de port facturés", d:"Frais de livraison refacturés au client. Ce sont des produits des activités annexes (compte 7085) : ils entrent dans le chiffre d'affaires net, pas dans les ventes de marchandises.", at:"a2"},
+  {t:"Frais de transport sur achats (frais accessoires d'achat)", d:"Frais payés pour faire venir les marchandises. Ils s'ajoutent au coût d'achat des marchandises.", at:"a5"},
+  {t:"HT (hors taxes)", d:"Montant sans la TVA. Les ventes, les achats et le chiffre d'affaires d'une entreprise se comptent en HT.", at:"a1"},
+  {t:"Impôts et taxes", d:"Impôts liés à l'exploitation (taxe foncière, cotisation foncière des entreprises…), hors impôt sur les bénéfices (compte 63).", at:"a5"},
+  {t:"Inventaire physique", d:"Comptage réel des marchandises en stock à une date donnée. C'est lui qui fixe le stock de fin retenu.", at:"a2", lv:4},
+  {t:"Journal des contrôles", d:"Liste des vérifications faites : pour chaque correction, la pièce qui la prouve, le montant et la décision prise.", at:"a6"},
+  {t:"Marge commerciale (marge brute)", d:"Ventes de marchandises − coût d'achat des marchandises vendues. Elle mesure ce que rapportent les ventes, une fois les marchandises payées.", at:"p2"},
+  {t:"N−1", d:"L'année précédente. « Décembre N−1 » désigne ici décembre 2025.", at:"a1"},
+  {t:"Périmètre", d:"Ce qui appartient à l'unité analysée. Un stand ou un point de vente suivi à part n'entre pas dans le périmètre du magasin.", at:"a2"},
+  {t:"Pièce justificative", d:"Document qui prouve un chiffre (Z de caisse, relevé bancaire, facture, export). Un chiffre sans pièce n'est pas vérifié.", at:"a1"},
+  {t:"Place de marché (marketplace)", d:"Site d'un tiers sur lequel le magasin vend. La vente se compte pour le montant payé par le client ; la commission de la plateforme est une charge externe.", at:"a2", lv:4},
+  {t:"Plan comptable général (PCG)", d:"Référentiel comptable français : il fixe les comptes et la présentation du compte de résultat (comptes 6 pour les charges, 7 pour les produits).", at:"p2"},
+  {t:"Prime d'objectif", d:"Prime versée à l'équipe si les ventes atteignent le budget du mois.", at:"a1"},
+  {t:"Production vendue", d:"Ventes de biens fabriqués et de services, dont les produits des activités annexes : frais de port facturés (7085), commissions (706).", at:"a4"},
+  {t:"Rabais, remises, ristournes", d:"Réductions de prix. Accordées au client, elles diminuent les ventes ; obtenues d'un fournisseur, elles diminuent le coût d'achat.", at:"a5"},
+  {t:"Rattachement (principe d'indépendance des exercices)", d:"Chaque produit et chaque charge se rattache à la période qu'il concerne, quelle que soit la date de la facture ou du paiement.", at:"a2", lv:4},
+  {t:"Remise CB", d:"Total des paiements par carte bancaire d'une journée, transmis par le terminal à la banque, qui le crédite un ou deux jours plus tard.", at:"a2"},
+  {t:"Remise de fin d'année (RFA)", d:"Réduction accordée par un fournisseur sur l'ensemble des achats de l'année. Elle se rattache à l'année des achats, même si l'avoir arrive l'année suivante.", at:"a2", lv:4},
+  {t:"Résultat d'exploitation", d:"Ce qui reste des produits d'exploitation une fois toutes les charges d'exploitation déduites. Il mesure la rentabilité de l'activité courante.", at:"p2"},
+  {t:"Stock de début, stock de fin", d:"Valeur, au coût d'achat, des marchandises en stock au début et à la fin de la période.", at:"a5"},
+  {t:"Stock théorique", d:"Stock calculé par le logiciel à partir des entrées et des sorties enregistrées. Il diffère du stock réel en cas de démarque.", at:"a2", lv:4},
+  {t:"Subvention d'exploitation", d:"Aide reçue pour l'activité (compte 74). C'est un produit d'exploitation, mais pas du chiffre d'affaires.", at:"a4"},
+  {t:"TPE (terminal de paiement électronique)", d:"Appareil qui encaisse les cartes bancaires. Chaque TPE est rattaché à un point de vente.", at:"a1"},
+  {t:"TTC (toutes taxes comprises)", d:"Montant payé par le client, TVA incluse. Les caisses et les sites web enregistrent en général du TTC.", at:"a1"},
+  {t:"TVA (taxe sur la valeur ajoutée)", d:"Impôt payé par le client et collecté par l'entreprise pour l'État. Taux normal 20 % ; taux réduit 5,5 % notamment pour les livres et l'alimentation.", at:"a1"},
+  {t:"Valeur de réalisation", d:"Prix auquel on peut raisonnablement revendre un stock, frais de vente déduits.", at:"a2", lv:4},
+  {t:"Variation du stock de marchandises", d:"Stock de début − stock de fin. Positive quand le stock baisse : elle s'ajoute alors au coût d'achat des marchandises vendues.", at:"a5"},
+  {t:"Ventes de marchandises", d:"Ventes de produits achetés pour être revendus en l'état (compte 707), nettes des retours et des réductions accordées.", at:"a1"},
+  {t:"Z de caisse", d:"Ticket de clôture journalière de la caisse : il totalise les ventes TTC de la journée. Un jour sans Z est un jour sans données.", at:"a1"}
+];
+const FORMULES = [
+  {n:"Passer du TTC au HT", f:"HT = TTC ÷ (1 + taux de TVA) : ÷ 1,2 à 20 %, ÷ 1,055 à 5,5 %", x:"120 € TTC ÷ 1,2 = 100 € HT (et non 120 − 20 % = 96 €)", at:"a3"},
+  {n:"Passer du HT au TTC", f:"TTC = HT × (1 + taux de TVA)", x:"100 € HT × 1,2 = 120 € TTC", at:"a3"},
+  {n:"Montant de TVA", f:"TVA = TTC − HT", x:"120 − 100 = 20 €", at:"a3"},
+  {n:"Prix après remise", f:"Prix remisé = prix × (1 − taux de remise), puis passage en HT", x:"100 € TTC remisé de 15 % : 100 × 0,85 = 85 € TTC, soit 70,83 € HT", at:"a3", lv:2},
+  {n:"Ventes HT avec deux taux de TVA", f:"(TTC total − TTC à 5,5 %) ÷ 1,2 + TTC à 5,5 % ÷ 1,055", x:"On sépare les montants avant de diviser chacun par son coefficient", at:"a3"},
+  {n:"Commission de dépôt-vente HT", f:"Ventes en dépôt-vente TTC × taux de commission ÷ 1,2", x:"1 000 € TTC × 30 % ÷ 1,2 = 250 € HT", at:"a3", lv:4},
+  {n:"Vente brute sur une place de marché", f:"Montant payé par le client = montant versé ÷ (1 − taux de commission)", x:"850 € versés, commission 15 % : 850 ÷ 0,85 = 1 000 €", at:"a3", lv:4},
+  {n:"Chiffre d'affaires net", f:"Ventes de marchandises + production vendue", x:"", at:"p2"},
+  {n:"Coût d'achat des marchandises achetées", f:"Achats + frais accessoires d'achat − rabais, remises et ristournes obtenus", x:"", at:"p2"},
+  {n:"Variation du stock", f:"Stock de début − stock de fin", x:"Stock de 100 000 € au début et de 96 000 € à la fin : variation de + 4 000 €", at:"p2"},
+  {n:"Coût d'achat des marchandises vendues", f:"Coût d'achat des marchandises achetées + variation du stock", x:"", at:"p2"},
+  {n:"Marge commerciale", f:"Ventes de marchandises − coût d'achat des marchandises vendues", x:"", at:"p2"},
+  {n:"Résultat d'exploitation (présentation simplifiée)", f:"Marge commerciale + production vendue − charges externes − impôts et taxes − charges de personnel − dotations", x:"", at:"p2"},
+  {n:"Stock de fin à retenir", f:"Stock théorique − démarque inconnue (écart d'inventaire)", x:"", at:"a5", lv:4},
+  {n:"Dépréciation du stock", f:"Coût du stock − valeur de réalisation (si elle est plus faible)", x:"Coût 6 000 €, revente possible 3 600 € : dépréciation de 2 400 €", at:"a5", lv:5},
+  {n:"Écart en euros", f:"Réalisé − référence (budget ou N−1). Négatif = en dessous de la référence", x:"95 000 − 100 000 = − 5 000 €", at:"a6"},
+  {n:"Écart en pourcentage", f:"(Réalisé − référence) ÷ référence × 100", x:"− 5 000 ÷ 100 000 × 100 = − 5 %", at:"a6"}
+];
+function lexOpen(e){ return state.unlocked.includes(e.at) && (state.sujet||1) >= (e.lv||1) && (!e.only || state.sujet===e.only); }
+function renderLexique(){
+  const items = LEXIQUE.filter(lexOpen), rest = LEXIQUE.filter(e=>!lexOpen(e) && (state.sujet||1) >= (e.lv||1) && (!e.only || state.sujet===e.only)).length;
+  return `<p class="mini">Les mots du métier, par ordre alphabétique. Un terme apparaît dès que l'étape où vous le rencontrez est ouverte${rest?` (encore ${rest} à venir)`:""}.</p>
+    <dl class="lex">${items.map(e=>`<dt>${esc(e.t)}</dt><dd>${esc(e.d)}</dd>`).join("")}</dl>`;
+}
+function renderFormulaire(){
+  const items = FORMULES.filter(lexOpen);
+  if(!items.length) return `<p class="mini">Les formules apparaîtront avec l'exercice « Le vrai chiffre ».</p>`;
+  return `<table><tr><th>Ce que l'on calcule</th><th>Formule</th><th>Exemple</th></tr>${items.map(e=>`<tr><td>${esc(e.n)}</td><td><b>${esc(e.f)}</b></td><td>${esc(e.x||"")}</td></tr>`).join("")}</table>
+    <p class="mini">Arrondis : les montants au centime, les pourcentages au dixième (sujets 1 et 2) ou au centième (sujets 3 à 5). On arrondit le résultat final, pas les étapes intermédiaires.</p>`;
+}
 function coursFiches(){
   const first = V ? V.dir.split(" ")[0] : "la direction";
   const tried = id => !!(state.checked[id] || state.done[id]);
   return [
+    {id:"lex", title:"Lexique du métier", when:"dès le Briefing", ok:()=>true, html:()=>renderLexique()},
+    {id:"for", title:"Formulaire", when:"avec « Le vrai chiffre »", ok:()=>state.unlocked.includes("a3"), html:()=>renderFormulaire()},
     {id:"f1", title:"D'où viennent les chiffres ?", when:"après votre première vérification de « Enquête en caisse »", ok:()=>tried("a2"), html:`
       <ul><li><b>La caisse</b> : Z de caisse et journal des ventes, en <b>TTC</b>, par jour et par terminal de paiement.</li>
       <li><b>Le site web ou le logiciel métier</b> : exports de commandes, souvent en TTC, frais de port compris, datés de la commande ou de l'expédition.</li>
@@ -1830,7 +1921,7 @@ function coursFiches(){
       <li><b>Le stock compte</b> : un stock qui baisse augmente le coût des marchandises vendues ; un stock qui monte le diminue.</li>
       <li><b>Plus de ventes ne veut pas dire plus de résultat</b> : remises, coût d'achat ou charges peuvent tout absorber.</li>
       <li><b>Contrôle croisé</b> : chaque ligne doit avoir une source, et le total doit se retrouver en refaisant l'escalier.</li></ul>`},
-    ...(state.sujet>=3?[{id:"f8", title:"Pour aller plus loin : les opérations de clôture", when:"après votre première vérification de « Le compte de résultat de décembre »", ok:()=>tried("a5"), html:`
+    ...(state.sujet>=4?[{id:"f8", title:"Pour aller plus loin : les opérations de clôture", when:"après votre première vérification de « Le compte de résultat de décembre »", ok:()=>tried("a5"), html:`
       <ul><li><b>Un produit se rattache à la livraison</b>, une charge à la consommation, même si la facture arrive le mois suivant (facture à établir, charge à payer).</li>
       <li><b>Les avoirs et remises de fin d'année</b> se rattachent à la période des achats qu'ils concernent.</li>
       <li><b>Le stock de fin</b> est celui de l'inventaire physique ; l'écart avec le stock théorique est la démarque inconnue.</li>
