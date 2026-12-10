@@ -355,8 +355,8 @@ body.pinned .abin .nt,body.pinned .abin .pt,body.pinned .abin .dossier span{disp
 .roadmap{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start;margin-bottom:24px}
 .roadmap .rmain{flex:999 1 760px;min-width:0}
 .lex dt{font-weight:600;margin-top:12px}.lex dd{margin:2px 0 0 0;color:#444}
-.home{max-width:1040px;margin:0 auto;padding:8px 0 40px}
-.home .hello{font-size:30px;font-weight:500;margin:6px 0 4px}
+.homepage{max-width:1040px;margin:0 auto;padding:8px 0 40px}
+.homepage .hello{font-size:30px;font-weight:500;margin:6px 0 4px}
 .hstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:22px 0}
 .hstat{background:var(--paper);border:1px solid var(--line);padding:16px 18px}.hstat b{display:block;font-size:26px;font-weight:500;margin-top:6px}.hstat b.sm{font-size:15px;line-height:1.35}
 .hnext{background:#1a1a1a;color:#fff;padding:22px 26px;display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap}
@@ -371,10 +371,13 @@ body.pinned .abin .nt,body.pinned .abin .pt,body.pinned .abin .dossier span{disp
 .evals{list-style:none;margin:0;padding:0;font-size:13px}.evals li{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding:6px 0}
 .evtag{align-self:flex-start;font-size:11px;letter-spacing:.12em;text-transform:uppercase;border:1px solid var(--ink-2);padding:3px 8px}
 .seqbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
-body.home #nav,body.home .progress,body.home #btnDossier,body.home .score,body.home #fabSujet{display:none!important}
+.seqbtns button{padding:0 16px;letter-spacing:.1em}
+body.home #nav,body.home .progress,body.home .drawer,body.home .shade,body.home #btnDossier,body.home .score,body.home #fabSujet{display:none!important}
 body.netlive .codebar{display:none}
+body.home .layout{margin-left:auto!important;margin-right:auto!important}
+body.home footer.legal{margin-right:0!important}
 .barcode{display:flex}.barcode input{border:1px solid var(--ink);border-right:0;padding:0 12px;height:44px;font:inherit;font-size:12px;letter-spacing:.1em;text-transform:uppercase;width:190px;min-width:0}
-@media (max-width:700px){ .hud .score,.hud #btnDossier{display:none!important} #btnHome{height:40px;padding:0 12px;letter-spacing:.08em} .hstats{grid-template-columns:repeat(2,minmax(0,1fr))} .home .hello{font-size:24px} .barcode input{width:130px} }
+@media (max-width:700px){ .hud .score,.hud #btnDossier{display:none!important} #btnHome{height:40px;padding:0 12px;letter-spacing:.08em} .hstats{grid-template-columns:repeat(2,minmax(0,1fr))} .homepage .hello{font-size:24px} .barcode input{width:130px} }
 .coursLocked{padding:14px 16px;border:1px dashed #d8d2c6;color:#8a8276;background:#faf8f4}
 .rtitle b{margin-right:6px}.rbtn button{white-space:nowrap;padding:0 12px;letter-spacing:.06em;max-width:100%}
 .roadmap .rside{flex:1 1 280px;display:flex;flex-direction:column;gap:14px}
@@ -1250,7 +1253,7 @@ function renderHome(){
   const evals = ACTIVITIES.filter(a=>a.mode==="eval");
   const mini = ACTIVITIES.map(a=>{ const st = state.done[a.id] ? "done" : !state.unlocked.includes(a.id) ? "" : (na.go===a.id ? "cur" : "open"); return `<i class="${st}" title="${esc(a.title)}"></i>`; }).join("");
   const s1 = SEQUENCES[0];
-  return `<div class="home">
+  return `<div class="homepage">
     <div class="kicker">Mon parcours · Module M2.4 · Analyser les résultats d'activité</div>
     <h2 class="hello">${name?`Bonjour ${esc(name.split(" ")[0])}`:"Bonjour"}</h2>
     <p class="mini">21 heures, 6 séances, compétence C.18 du bloc 2. Évaluation intermédiaire le 29 janvier, évaluation finale le 23 février.</p>
@@ -2104,6 +2107,7 @@ function drawerTabs(){
 }
 function renderDrawer(){
   if(TEACHER_MODE) return;
+  if(homeMode()){ closeDrawer(); return; }
   const tabs = drawerTabs();
   if(!tabs.find(t=>t.id===state.dTab)) state.dTab = "dec";
   const cur = tabs.find(t=>t.id===state.dTab);
@@ -2118,7 +2122,7 @@ function renderDrawer(){
   dr.classList.toggle("open", !!drawerOpen);
   $("#shade").classList.toggle("open", !!(drawerOpen && !pinned));
 }
-function openDrawer(){ drawerOpen = true; renderDrawer(); }
+function openDrawer(){ if(homeMode()) return; drawerOpen = true; renderDrawer(); }
 function closeDrawer(){ drawerOpen = false; document.body.classList.remove("pinned"); $("#drawer").classList.remove("open"); $("#shade").classList.remove("open"); }
 document.addEventListener("click", e=>{
   const t = e.target.closest("button"); if(!t || TEACHER_MODE) return;
@@ -2567,7 +2571,7 @@ setHH(); window.addEventListener("resize", setHH);
 function fitPlaceholder(){ const i=$("#codeInput"); if(i) i.placeholder = window.innerWidth<600 ? "Code" : "Code activité"; }
 fitPlaceholder(); window.addEventListener("resize", fitPlaceholder);
 if(TEACHER_MODE){ bootTeacher(); }
-else { render(); if(pinPref() && canPin() && state.sujet){ openDrawer(); } if(state.online){ startPolling(); poll(); } }
+else { render(); if(pinPref() && canPin() && state.sujet && !homeMode()){ openDrawer(); } if(state.online){ startPolling(); poll(); } }
 </script>
 
 </body>
