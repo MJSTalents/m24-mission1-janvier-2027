@@ -414,7 +414,8 @@ body.gateonly .layout{max-width:420px!important;margin:0 auto!important;padding-
 .gatebox input.init{width:64px}
 .gatebox button{margin-top:6px}
 .coursLocked{padding:14px 16px;border:1px dashed #d8d2c6;color:#8a8276;background:#faf8f4}
-.rtitle b{margin-right:6px}.rbtn button{white-space:nowrap;padding:0 12px;letter-spacing:.06em;max-width:100%}
+.rtitle b{margin-right:6px}
+.openall{display:flex;flex-direction:column;gap:8px}.openall button{width:100%;height:auto;min-height:40px;padding:10px 12px;line-height:1.35;white-space:normal;letter-spacing:.08em}.rbtn button{white-space:nowrap;padding:0 12px;letter-spacing:.06em;max-width:100%}
 .roadmap .rside{flex:1 1 280px;display:flex;flex-direction:column;gap:14px}
 .roadmap .rside .card{margin:0}
 .rblock{padding:0!important;overflow:hidden;margin-bottom:16px}
@@ -1093,7 +1094,9 @@ function buildActivities(v,c){
    ========================================================= */
 const KEY = "m24-mission1-v4";
 let mem = null;
-function blank(){ return {view:"home", prenom:"", initiale:"", online:null, offline:false, remoteRevealed:[], evalRevealed:{}, sujet:null, unlocked:["a1"], current:"a1", ans:{}, checked:{}, hints:{}, revealed:{}, attempts:{}, done:{}, integ:{}, work:{}, req:null, openSujets:[1]}; }
+/* Pour l'instant, tous les exercices et apports sont ouverts d'office ; les évaluations s'ouvrent par le formateur */
+const DEFAULT_OPEN = ["a1","a2","p1","a3","a4","p2","a5","a6"];
+function blank(){ return {view:"home", prenom:"", initiale:"", online:null, offline:false, remoteRevealed:[], evalRevealed:{}, sujet:null, unlocked:DEFAULT_OPEN.slice(), current:"a1", ans:{}, checked:{}, hints:{}, revealed:{}, attempts:{}, done:{}, integ:{}, work:{}, req:null, openSujets:[1]}; }
 function load(){
   try{ const s = localStorage.getItem(KEY); if(s) return JSON.parse(s); }catch(e){}
   return mem || null;
@@ -1290,7 +1293,6 @@ function renderHome(){
   const s1 = SEQUENCES[0], pct = Math.round(done/total*100);
   const btn = na.req ? `<button data-req="${na.req}">${esc(na.btn)}</button>` : `<button data-enter="${na.go}">${esc(na.btn)} →</button>`;
   return `<div class="homepage">
-    ${discovery()?`<div class="consigne"><b>Séance de découverte.</b> Toutes les étapes et les 5 sujets sont ouverts, et le cours reste consultable pendant les évaluations. Les réponses ne sont pas fournies : à vous de jouer.</div>`:""}
     <section class="hhero">
       <div class="hhi">
         <h2 class="hello">${name?`Bonjour ${esc(name.split(" ")[0])}`:"Bonjour"}</h2>
@@ -1529,7 +1531,7 @@ async function doJoin(){
   $("#btnJoin").disabled = true; msg.textContent="Connexion…"; msg.style.color="";
   try{
     const st = await rpc("m24_save", {p_id:online.id, p_token:online.token, p_code:code, p_name:displayName(), p_sujet:state.sujet, p_data:payload(), p_join:join});
-    state.online = online; state.view = "home"; NET.ok = true; save(); applyRemote(st, true); startPolling(); render();
+    state.online = online; state.view = "home"; NET.ok = true; if(!hasWork()) state.unlocked = ["a1"]; save(); applyRemote(st, true); startPolling(); render();
     toast(`Bienvenue ${displayName()} !`);
   }catch(e){
     $("#btnJoin").disabled = false; msg.textContent = e.message; msg.style.color="var(--ko)";
@@ -1988,9 +1990,8 @@ function pinPref(){ return state.pinned !== false; }
 /* =========================================================
    Cours : fiches débloquées au fil du parcours, fermées pendant une évaluation
    ========================================================= */
-function discovery(){ return !!(state.online && /^DECOUVERTE/i.test(state.online.code||"")); }
 function evalLive(){
-  if(TEACHER_MODE || !ACTIVITIES || discovery()) return null;
+  if(TEACHER_MODE || !ACTIVITIES) return null;
   return ACTIVITIES.find(a=>a.mode==="eval" && state.unlocked.includes(a.id) && !state.checked[a.id] && !(state.evalRevealed||{})[a.id]) || null;
 }
 function apportBody(id){ const a = act(id); if(!a) return ""; return a.intro.replace(/<div class="consigne">[\s\S]*?<\/div>/,"").replace(`<h3>${a.title}</h3>`,""); }
@@ -2409,7 +2410,7 @@ function renderRoadmap(){
     const state = !open ? "Fermée" : rev ? (a.mode==="eval"?"Corrigée":"Correction affichée") : isCur ? "En cours" : "Ouverte";
     let btn = "";
     if(id==="a1") btn = '<span class="mini">toujours ouverte</span>';
-    else if(!open) btn = `<button class="small" data-open="${id}">Ouvrir à tous</button>`;
+    else if(!open) btn = `<button class="small" data-open="${id}">Ouvrir</button>`;
     else if(gradable && !rev) btn = `<button class="small ghost" data-rev="${id}">${a.mode==="eval"?"Corriger au tableau":"Révéler la correction"}</button>`;
     else if(gradable && rev) btn = '<span class="mini good">✓ corrigée</span>';
     const links = [id!=="a1"&&open?`<button class="linkbtn" data-open="${id}">Fermer</button>`:"", gradable?`<button class="linkbtn" data-view="${id}">Résultats</button>`:""].filter(Boolean).join(" · ");
@@ -2429,11 +2430,12 @@ function renderRoadmap(){
       ${BLOCKS.map(b=>{ const closed = b.ids.filter(id=>!T.st.unlocked.includes(id) && !(b.noEval && act(id).mode==="eval"));
         return `<div class="card rblock"><div class="rhead"><h2>${esc(b.name)}</h2>${closed.length?`<button class="small ghost" data-openblock="${b.id}">${b.btn}</button>`:'<span class="mini">tout est ouvert</span>'}</div>
         ${b.ids.map(row).join("")}</div>`; }).join("")}
-      <p class="mini">« Ouvrir à tous » ouvre l'étape pour toute la classe : les étudiants restent où ils sont et voient l'étape débloquée. « Révéler » et « Corriger au tableau » ne peuvent pas être annulés chez les étudiants.</p>
+      <p class="mini">« Ouvrir » et « Fermer » agissent sur toute la classe : les étudiants restent où ils sont et voient l'étape débloquée. « Révéler » et « Corriger au tableau » ne peuvent pas être annulés chez les étudiants.</p>
     </div>
     <div class="rside">
       ${nxt?`<div class="card rnext"><div class="kicker">Prochaine action${whenTime(nxt)?" · "+whenTime(nxt):""}</div><p>Ouvrir « ${esc(nxt.title)} » à toute la classe</p><button data-t="next">Ouvrir maintenant</button></div>`:`<div class="card rnext"><div class="kicker">Séance</div><p>Toutes les étapes sont ouvertes.</p></div>`}
-      <div class="card"><div class="kicker">Rythme libre</div><p class="mini">Ouvre d'un coup tous les entraînements et apports. Les évaluations restent fermées.</p><button class="small ghost" data-openblock="all">Ouvrir tous les entraînements</button></div>
+      <div class="card"><div class="kicker">Ouvrir ou fermer d'un coup</div><p class="mini">Pour toute la classe. Étape par étape : boutons « Ouvrir » et « Fermer » sur chaque ligne.</p>
+        <div class="openall"><button class="small" data-openblock="all">Tout ouvrir sauf les évaluations</button><button class="small ghost" data-openblock="everything">Tout ouvrir, évaluations comprises</button><button class="small ghost" data-openblock="none">Tout fermer</button></div></div>
       <div class="card"><div class="kicker">Sujets ouverts aux étudiants</div>
         <div class="choices col">${VARIANTS.map(x=>`<button class="choice ${openS.includes(x.n)?"sel":""}" data-sujetopen="${x.n}" ${x.n===1?'disabled title="Le sujet 1 est toujours ouvert"':""}>${openS.includes(x.n)?"✓":LOCK} ${sujetLabel(x.n)}</button>`).join("")}</div>
         <p class="mini">Un étudiant qui a commencé un sujet le garde si vous le refermez.</p></div>
@@ -2447,7 +2449,9 @@ function curClassStep(){
 }
 function openBlock(bid){
   let ids;
-  if(bid==="all") ids = ACTIVITIES.filter(a=>a.mode!=="eval").map(a=>a.id);
+  if(bid==="none"){ if(!confirm("Fermer toutes les étapes pour toute la classe ? Le Briefing reste ouvert. Les étudiants gardent ce qu'ils ont déjà commencé.")) return; setRemote(["a1"], null); toast("Toutes les étapes sont fermées."); return; }
+  if(bid==="everything"){ if(!confirm("Ouvrir aussi les deux évaluations à toute la classe ?")) return; ids = ACTIVITIES.map(a=>a.id); }
+  else if(bid==="all") ids = ACTIVITIES.filter(a=>a.mode!=="eval").map(a=>a.id);
   else { const b = BLOCKS.find(x=>x.id===bid); ids = b.ids.filter(id=>!(b.noEval && act(id).mode==="eval")); }
   const u = Array.from(new Set([...T.st.unlocked, ...ids]));
   const added = u.length - T.st.unlocked.length;
@@ -2593,7 +2597,7 @@ document.addEventListener("click", e=>{
     if(confirm(`Effacer définitivement les réponses des ${T.parts.length} participant(s) de la séance ${T.code} ?\n\nToutes les étapes sont refermées (seul le Briefing reste ouvert), les corrections masquées, et les étudiants connectés repartent de zéro. La séance et son code d'entrée sont conservés.`)){
       rpc("m24_purge",{p_code:T.code,p_secret:T.secret}).then(async r=>{
         // remise à zéro complète : seul le Briefing reste ouvert, aucune correction affichée
-        try{ T.st = await rpc("m24_set_session",{p_code:T.code,p_secret:T.secret,p_unlocked:["a1"],p_revealed:[]}); }catch(e){}
+        try{ T.st = await rpc("m24_set_session",{p_code:T.code,p_secret:T.secret,p_unlocked:DEFAULT_OPEN,p_revealed:[]}); }catch(e){}
         Object.assign(T, {parts:[], peek:{}, view:"a2", msgIdx:0, showKey:false, proj:false, anon:true});
         toast(`Remise à zéro : ${r.deleted} participant(s) et leurs réponses effacés, toutes les étapes refermées.`);
         await refresh(); window.scrollTo(0,0);
